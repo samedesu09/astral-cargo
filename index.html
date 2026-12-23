@@ -410,6 +410,19 @@ button.bt{padding:0;cursor:pointer;-webkit-appearance:none;appearance:none}
 .pop .log{max-height:50dvh;font-size:13px}
 
 </style>
+<style>
+.lobby{margin:auto;width:100%;max-width:420px;display:grid;gap:18px;padding:12px 0}.lobby .logo{text-align:center}
+.lb{display:grid;gap:12px;text-align:center}.lt{font-size:18px}.lf{display:grid;gap:4px;text-align:left;font-size:13px;color:var(--sub)}
+.lf input,.lf select{font:inherit;font-size:17px;color:var(--ink);background:#0b1626;border:1px solid rgba(201,165,90,.5);border-radius:10px;padding:10px 12px;min-height:46px;width:100%}
+.lf input:focus-visible,.lf select:focus-visible,.lobby button:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+#lbcode{letter-spacing:.3em;font-size:22px;text-align:center}.lerr{background:rgba(216,54,74,.25);border:1px solid #ff8a97;border-radius:10px;padding:8px 12px;font-weight:700}
+.lme{display:flex;gap:10px;align-items:center;text-align:left}.lme img{width:48px;height:48px;border-radius:50%}.lme small{display:block;color:var(--sub);font-size:12px}.lor{color:var(--sub);font-size:13px}
+.lcode{font-size:46px;line-height:1.1;font-weight:900;letter-spacing:.14em;margin-right:-.14em;color:var(--acc);font-variant-numeric:tabular-nums}
+.lpl{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}.lp{background:rgba(0,0,0,.25);border:1px solid var(--line);border-radius:12px;padding:10px 4px;display:grid;justify-items:center;align-content:center;gap:3px;min-height:128px}
+.lp img{width:58px;height:58px;border-radius:50%}.lp small{font-size:11px;color:var(--sub)}.lp.me{border-color:var(--acc)}.lp.no{border-style:dashed;color:var(--sub);font-size:12px}.lobby .row{justify-content:center}
+#netbar{position:fixed;left:50%;top:calc(env(safe-area-inset-top) + 8px);transform:translateX(-50%);z-index:80;max-width:92vw;background:#5a1420;color:#fff;border:1px solid #ff8a97;border-radius:12px;padding:8px 14px;font-weight:700;font-size:13px;text-align:center;box-shadow:0 6px 20px rgba(0,0,0,.5)}
+#quit{margin-left:-4px}.game .top b,.game .top .sub{white-space:nowrap}@media (max-width:430px){.game .top{gap:6px}.game .top b{font-size:14px}.game .top .pill.sm{padding:2px 9px}}
+</style>
 <script>
 {
 const SU = ['♠', '♥', '♦', '♣'], RED = s => s === '♥' || s === '♦';
@@ -462,25 +475,29 @@ const glab = n => n === JK ? 'JK' : ({ 1: 'A', 11: 'J', 12: 'Q', 13: 'K' }[n] ||
 const gofc = n => n === JK ? JK : pts(n);
 const lab = n => n === JK ? 'JOKER' : ({ 1: 'A', 11: 'J', 12: 'Q', 13: 'K' }[n] || String(n));
 const nlab = n => n === JK ? 'JK' : ({ 11: 'J', 12: 'Q', 13: 'K' }[n] || String(n));
-const sleep = ms => new Promise(r => setTimeout(r, ms));
-const rnd = a => a[Math.floor(Math.random() * a.length)];
-const ri = (a, b) => a + Math.floor(Math.random() * (b - a + 1));
+let RND = Math.random, ME = 0, FF = false; const VR = Math.random; // RND=全員共通の乱数 / ME=自分の席 / FF=早送り中
+const shuf = a => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(RND() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+const meP = () => S.players[ME];
+const sleep = ms => FF ? Promise.resolve() : new Promise(r => setTimeout(r, ms));
+const rnd = a => a[Math.floor(RND() * a.length)];
+const ri = (a, b) => a + Math.floor(RND() * (b - a + 1));
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const $ = id => document.getElementById(id);
 
 let S = null, UI = { ch: 'c1', dm: 'draw', sel: null, gn: null, gs: null, showCand: true, players: 2, placing: -1, placed: 0, flipK: -1 }, waitJ = null, busy = false;
 
-function newGame(np) {
-  const names = ['あなた', 'ミナト', 'サクラ'], chs = [UI.ch].concat(CH.map(c => c.id).filter(x => x !== UI.ch).sort(() => Math.random() - .5)).slice(0, 3);
+function newGame(np, cast) {
+  const names = ['あなた', 'ミナト', 'サクラ'], chs = [UI.ch].concat(shuf(CH.map(c => c.id).filter(x => x !== UI.ch))).slice(0, 3);
   S = { draw: UI.dm === 'draw', spb: {}, players: [], turn: 0, phase: 'smuggle', card: null, qa: [], msg: '', log: [], reveal: null, round: 1, pot: 0, delta: Array(np).fill(0) };
   for (let i = 0; i < np; i++) {
-    let hand = [], deck = [];
+    let hand = [], deck = []; const cs = cast && cast[i];
     for (let n = 1; n <= 13; n++) hand.push({ n, s: rnd(SU) });
     hand.push({ n: JK, s: '' });
-    if (S.draw) { hand.sort(() => Math.random() - .5); deck = hand.slice(HAND0); hand = hand.slice(0, HAND0).sort((a, b) => a.n - b.n); }
-    S.players.push({ name: names[i], ch: chs[i], used: {}, sp: 0, cpu: i > 0, coins: 100, hand, deck, passed: 0, caught: 0, gone: [], hist: [], boost: 0 });
+    if (S.draw) { shuf(hand); deck = hand.slice(HAND0); hand = hand.slice(0, HAND0).sort((a, b) => a.n - b.n); }
+    S.players.push({ name: cs ? cs.name : names[i], ch: cs ? cs.ch : chs[i], used: {}, sp: 0, cpu: cs ? !!cs.cpu : i > 0, coins: 100, hand, deck, passed: 0, caught: 0, gone: [], hist: [], boost: 0 });
   }
-  Object.assign(UI, { spShown: false, sel: null, gn: null, gs: null, placing: -1, placed: 0, flipK: -1, tg: false, arm: false, gsheet: false, info: null, log: false }); DISP.length = 0;
+  S.T = 1; if (cast) S.turn = Math.floor(RND() * np); S.first = S.turn;
+  Object.assign(UI, { rwT: null, skp: null, pick: null, forge: false, ft: null, duelK: null, pack: null, spAsk: false, quit: false, acted: false, drawn: null, spShown: false, sel: null, gn: null, gs: null, placing: -1, placed: 0, flipK: -1, tg: false, arm: false, gsheet: false, info: null, log: false }); DISP.length = 0;
   drawCard(smg()); render(); turnBanner(); if (isMe(smg())) askSP(1520); step();
 }
 function drawCard(p) { if (!S.draw || !p.deck.length) return; const c = p.deck.shift(); p.hand.push(c); p.hand.sort((a, b) => a.n - b.n); if (isMe(p)) { UI.drawn = c; setTimeout(() => { if (UI.drawn === c) { UI.drawn = null; render(); } }, 1600); } }
@@ -502,14 +519,14 @@ const EVO = { c8: [{ c: 5, n: '時計仕掛けの紳士', d: '巻き戻しの必
 const evoNext = p => (EVO[chOf(p).id] || [])[p.evo || 0];
 const canEvo = p => { const e = evoNext(p); return !!e && S && S.phase === 'smuggle' && smg() === p && !S.evoT && !busy && p.coins >= e.c; };
 async function doEvo(idx) { const p = S.players[idx], e = evoNext(p); if (!e) return; S.evoT = true; UI.info = null; S.msg = p.name + 'が進化した！'; await tick(idx, -2, e.c, 40); p.evo = (p.evo || 0) + 1; S.log.unshift(p.name + 'が進化：' + e.n); render(); await evofx(p, e); render(); }
-async function evofx(p, e) { if (window.SIM) return; const id = chOf(p).id, lv = p.evo || 0, full = l => 'chars/' + id + (l ? 'e' + l : '') + '.webp';
+async function evofx(p, e) { if (FF || window.SIM) return; const id = chOf(p).id, lv = p.evo || 0, full = l => 'chars/' + id + (l ? 'e' + l : '') + '.webp';
   await Promise.all([full(lv - 1), full(lv)].map(u => new Promise(r => { const im = new Image(); im.onload = im.onerror = r; im.src = u; setTimeout(r, 2500); })));
   const d = document.createElement('div'); d.className = 'evx'; d.innerHTML = '<div class="evbg"></div><div class="evring"></div><div class="evfig"><img class="old" src="' + full(lv - 1) + '" alt=""><img class="new" src="' + full(lv) + '" alt=""></div><div class="evt"><b>進化！</b><span>' + esc(p.name) + '・Lv' + lv + ' ' + esc(e.n) + '</span><small>' + esc(e.d) + '</small></div>' + '<i></i>'.repeat(12);
   document.body.appendChild(d); await sleep(3600); d.classList.add('out'); setTimeout(() => d.remove(), 400); await sleep(300); }
 const left = p => p.hand.length + (p.deck ? p.deck.length : 0);
 const SI = () => S.turn, II = () => (S.turn + 1) % S.players.length;
 const smg = () => S.players[SI()], insp = () => S.players[II()];
-const isMe = p => p === S.players[0];
+const isMe = p => p === S.players[ME];
 
 // ---- 質問 ----
 function test(q, n, s) {
@@ -547,12 +564,12 @@ async function answer(q) {
   const canLie = jk || (c.jam && !c.jamUsed), canMute = c.mute && !c.muted;
   let a;
   if (isMe(smg())) {
-    waitJ = { q, tr, canLie, canMute, mode: jk ? 'joker' : (c.jam && !c.jamUsed) ? 'jam' : 'honest' }; render();
-    a = await new Promise(r => { waitJ.r = r; });
+    a = await new Promise(r => { waitJ = { q, tr, canLie, canMute, r, mode: jk ? 'joker' : (c.jam && !c.jamUsed) ? 'jam' : 'honest' }; render(); });
+  } else if (!smg().cpu) { a = await remWait('ans'); if (a === 'm' && !canMute) a = tr; if (a !== 'm' && !canLie) a = tr;
   } else {
-    if (canMute && (S.qa.length >= 2 || Math.random() < .35)) a = 'm';
-    else if (jk) a = Math.random() < .5;
-    else if (canLie && Math.random() < .45) a = !tr;
+    if (canMute && (S.qa.length >= 2 || RND() < .35)) a = 'm';
+    else if (jk) a = RND() < .5;
+    else if (canLie && RND() < .45) a = !tr;
     else a = tr;
   }
   if (a === 'm') { c.muted = true; q.mute = true; return null; }
@@ -592,12 +609,13 @@ async function buyPack() {
   const qs = packQs(); let pick;
   if (isMe(i)) { UI.pack = { qs, sel: [], st: 0 }; render(); await sleep(450); UI.pack.st = 1; render(); await sleep(350); UI.pack.st = 2; render(); await sleep(450); UI.pack.st = 3; UI.pack.t3 = Date.now(); render();
     pick = await new Promise(r => { waitPack = r; }); waitPack = null; UI.pack = null; render(); }
+  else if (!i.cpu) { pick = await remWait('pp'); if (new Set(pick).size !== 3) pick = [0, 1, 2]; }
   else pick = bestPack(qs);
   for (const k of pick) { const q = qs[k], slot = S.qa.length; UI.flipK = slot; S.qa.push(q); q.a = null; S.msg = i.name + '「' + qtext(q) + '」'; render(); await sleep(700);
     const a = await answer(q); waitJ = null; q.a = a; UI.flipK = -1; S.msg = smg().name + '「' + (q.mute ? '……（黙秘）' : a ? 'はい' : 'いいえ') + '」'; render(); await sleep(600); }
   S.packing = false; render();
 }
-function canPack() { const me = S.players[0]; return S.phase === 'inspect' && isMe(insp()) && S.card && !S.card.duel && !S.qa.length && !S.packed && !busy && UI.placing < 0 && me.coins >= PACK + (S.card.hack ? 3 : 0); }
+function canPack() { const me = meP(); return S.phase === 'inspect' && isMe(insp()) && S.card && !S.card.duel && !S.qa.length && !S.packed && !busy && UI.placing < 0 && me.coins >= PACK + (S.card.hack ? 3 : 0); }
 function packHTML() {
   const P = UI.pack, img = P.st >= 2 ? 2 : P.st;
   let h = '<div class="modal"><div class="pop packpop" style="text-align:center"><b style="font-size:18px">🎁 質問パック</b>';
@@ -605,14 +623,14 @@ function packHTML() {
   h += '<div class="sub">5枚から、組み合わせのいい3枚を選んでね（' + P.sel.length + '/3）</div><div class="pqs">' + P.qs.map((q, k) => '<button class="pq' + (Date.now() - P.t3 < 600 ? ' in' : '') + (P.sel.includes(k) ? ' on' : '') + '" data-pq="' + k + '" style="animation-delay:' + (k * .08) + 's"><span class="pqn">' + '①②③'[q.st] + '</span><b>' + esc(qtext(q)) + '</b></button>').join('') + '</div>';
   return h + '<button class="btn" id="packgo"' + (P.sel.length === 3 ? '' : ' disabled') + '>この3枚で聞く</button></div></div>';
 }
-function skfx(p, id) { const c = chOf(p), d = document.createElement('div'); d.className = 'skfx'; d.innerHTML = '<img src="' + art(p, 'face') + '" alt=""><b>⚡ ' + esc(SK[id].n) + '</b>'; document.body.appendChild(d); setTimeout(() => d.remove(), 1600); }
+function skfx(p, id) { if (FF) return; const c = chOf(p), d = document.createElement('div'); d.className = 'skfx'; d.innerHTML = '<img src="' + art(p, 'face') + '" alt=""><b>⚡ ' + esc(SK[id].n) + '</b>'; document.body.appendChild(d); setTimeout(() => d.remove(), 1600); }
 function judge(idx, id) { const s = smg(); return SK[id].side === '検査' && idx === II() && has(s, 'justice') && s.justice && s.sp >= spc(s, 'justice'); }
 async function pay(idx, id, msg) { const p = S.players[idx]; p.used[id] = true; p.sp = Math.max(0, p.sp - spc(p, id));
   if (judge(idx, id)) { const s = smg(); s.sp -= spc(s, 'justice'); s.justice = false; if (!SK[id].hidden || isMe(p)) { skfx(p, id); await sleep(900); } await abfx('just', '絶対正義！ 「' + SK[id].n + '」は審かれた'); render(); return false; }
   if (SK[id].hidden && !isMe(p)) { render(); await sleep(300); return true; } S.msg = p.name + 'の技「' + SK[id].n + '」！ ' + msg + (SK[id].hidden ? '（相手には見えないよ）' : ''); skfx(p, id); render(); await sleep(1200); await sleep(250); return true; }
-function pawfx(txt) { const d = document.createElement('div'); d.className = 'skfx ab paw'; d.innerHTML = '<img src="chars/ab_p.webp" alt=""><b>' + esc(txt) + '</b>'; document.body.appendChild(d); setTimeout(() => d.remove(), 1500); }
+function pawfx(txt) { if (FF) return; const d = document.createElement('div'); d.className = 'skfx ab paw'; d.innerHTML = '<img src="chars/ab_p.webp" alt=""><b>' + esc(txt) + '</b>'; document.body.appendChild(d); setTimeout(() => d.remove(), 1500); }
 let waitRe = null;
-async function rwfx(txt) { if (window.SIM) return; const d = document.createElement('div'); d.className = 'rwfx'; d.innerHTML = '<div class="rwc">🕰</div><b>' + esc(txt) + '</b>'; document.body.appendChild(d); await sleep(1900); d.remove(); }
+async function rwfx(txt) { if (FF || window.SIM) return; const d = document.createElement('div'); d.className = 'rwfx'; d.innerHTML = '<div class="rwc">🕰</div><b>' + esc(txt) + '</b>'; document.body.appendChild(d); await sleep(1900); d.remove(); }
 async function tryRewind(g, s) {
   const c = S.card, t = s.rwT;
   if (!g || g.n !== c.n || !has(s, 'rewind') || !t || s.sp < spc(s, 'rewind')) return false;
@@ -630,20 +648,21 @@ async function tryRetry(g, i) {
   await rwfx('やり直し！ ' + i.name + 'が時を戻した');
   let n;
   if (isMe(i)) { waitRe = { bad: g.n }; n = await new Promise(r => { waitRe.r = r; render(); }); waitRe = null; render(); }
+  else if (!i.cpu) n = await remWait('re');
   else { const c = candidates().filter(x => x !== g.n); n = c.length ? rnd(c) : g.n; }
   return { n, re: true, wide: g.wide };
 }
-async function catchfx(p, kind, mul, am) { if (am == null) am = CATCH * mul;
+async function catchfx(p, kind, mul, am) { if (FF) return; if (am == null) am = CATCH * mul;
   const t = kind === 'suit' ? '完全的中！' : kind === 'near' ? 'おしい！' : '見破った！', sub = kind === 'suit' ? 'スートも的中！ ごほうび' + yen(am) : kind === 'near' ? (nearR(p, mul) ? '前後1で捕まえた！ ごほうび' + yen(nearR(p, mul)) : '前後1で捕まえた（ごほうびなし）') : am !== CATCH ? 'ごほうび' + yen(am) + '！' : '数字ピタリ！ ごほうび' + yen(CATCH);
   const d = document.createElement('div'); d.className = 'cfx ' + kind; d.innerHTML = '<div class="cfl"></div><img src="' + art(p, 'bustL') + '" alt=""><b>' + t + '</b><small>' + esc(p.name) + '・' + esc(sub) + '</small>' + (kind === 'suit' ? '<i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i>' : '');
   document.body.appendChild(d); setTimeout(() => d.remove(), kind === 'suit' ? 2300 : 1800); S.msg = t; await sleep(kind === 'suit' ? 2100 : 1600); }
-async function abfx(k, txt) { const d = document.createElement('div'); d.className = 'skfx ab'; d.innerHTML = (k === 'evid' || k === 'refund' ? '<span style="font-size:110px;line-height:1">' + (k === 'evid' ? '📁' : '🔍') + '</span>' : k === 'flame' || k === 'burn' ? '<img src="chars/ab_f.webp" alt="">' : k === 'just' || k === 'mirror' ? '<span style="font-size:110px;line-height:1">' + (k === 'just' ? '⚖️' : '☯️') + '</span>' : k === 'fake' ? '<span style="font-size:110px;line-height:1">💸</span>' : k === 'angel' || k === 'devil' ? '<img src="chars/' + k + '.webp" alt="" style="width:120px;height:auto">' : '<img src="chars/ab_' + k + '.webp" alt="">') + '<b>' + esc(txt) + '</b>'; document.body.appendChild(d); setTimeout(() => d.remove(), 1600); S.msg = txt; await sleep(1300); }
-function canBuySP() { const me = S.players[0]; return S.phase !== 'end' && !S.spb[0] && me.sp < spmax(me) && me.coins >= spbuy(me) && ((S.phase === 'smuggle' && isMe(smg())) || (S.phase === 'inspect' && isMe(insp()))); }
-function askSP(ms) { setTimeout(() => { if (S && canBuySP() && !UI.acted && !UI.spShown) { UI.spShown = true; UI.spAsk = true; render(); } }, ms); }
-setInterval(() => { document.querySelectorAll('.gl').forEach(e => { const r = Math.random(); e.textContent = r < .14 ? e.dataset.l : [...Array(Math.max(1, Math.min(4, e.dataset.l.length)))].map(() => GLC[Math.floor(Math.random() * GLC.length)]).join(''); e.classList.toggle('sh', Math.random() < .2); }); document.querySelectorAll('.hk').forEach(e => { const r = HACK[+e.dataset.k] || HACK[0], v = ri(r[0], r[1]) + hkb(); e.dataset.v = v; e.textContent = yen(v); }); }, 90);
+async function abfx(k, txt) { if (FF) return; const d = document.createElement('div'); d.className = 'skfx ab'; d.innerHTML = (k === 'evid' || k === 'refund' ? '<span style="font-size:110px;line-height:1">' + (k === 'evid' ? '📁' : '🔍') + '</span>' : k === 'flame' || k === 'burn' ? '<img src="chars/ab_f.webp" alt="">' : k === 'just' || k === 'mirror' ? '<span style="font-size:110px;line-height:1">' + (k === 'just' ? '⚖️' : '☯️') + '</span>' : k === 'fake' ? '<span style="font-size:110px;line-height:1">💸</span>' : k === 'angel' || k === 'devil' ? '<img src="chars/' + k + '.webp" alt="" style="width:120px;height:auto">' : '<img src="chars/ab_' + k + '.webp" alt="">') + '<b>' + esc(txt) + '</b>'; document.body.appendChild(d); setTimeout(() => d.remove(), 1600); S.msg = txt; await sleep(1300); }
+function canBuySP() { const me = meP(); return S.phase !== 'end' && !S.spb[ME] && me.sp < spmax(me) && me.coins >= spbuy(me) && ((S.phase === 'smuggle' && isMe(smg())) || (S.phase === 'inspect' && isMe(insp()))); }
+function askSP(ms) { if (FF) ms = 60; setTimeout(() => { if (S && canBuySP() && !UI.acted && !UI.spShown) { UI.spShown = true; UI.spAsk = true; render(); } }, ms); }
+setInterval(() => { document.querySelectorAll('.gl').forEach(e => { const r = VR(); e.textContent = r < .14 ? e.dataset.l : [...Array(Math.max(1, Math.min(4, e.dataset.l.length)))].map(() => GLC[Math.floor(VR() * GLC.length)]).join(''); e.classList.toggle('sh', VR() < .2); }); document.querySelectorAll('.hk').forEach(e => { const r = HACK[+e.dataset.k] || HACK[0], v = r[0] + Math.floor(VR() * (r[1] - r[0] + 1)) + hkb(); e.dataset.v = v; e.textContent = yen(v); }); }, 90);
 const GLC = '#@%&?!$*01ΞΔΣЖ¥▓░▒█<>/\\|';
-function hackWarn() { const k = document.createElement('div'); k.className = 'blk'; document.body.appendChild(k); setTimeout(() => k.remove(), 2200); const d = document.createElement('div'); d.className = 'warn'; d.innerHTML = '<b data-t="WARNING">WARNING</b><small>質問料金とカード表がハッキングされました</small>'; document.body.appendChild(d); setTimeout(() => d.remove(), 2200); }
-function turnBanner() {
+function hackWarn() { if (FF) return; const k = document.createElement('div'); k.className = 'blk'; document.body.appendChild(k); setTimeout(() => k.remove(), 2200); const d = document.createElement('div'); d.className = 'warn'; d.innerHTML = '<b data-t="WARNING">WARNING</b><small>質問料金とカード表がハッキングされました</small>'; document.body.appendChild(d); setTimeout(() => d.remove(), 2200); }
+function turnBanner() { if (FF) return;
   const s = smg(), i = insp(), me = isMe(s) ? 's' : isMe(i) ? 'i' : null;
   const d = document.createElement('div'); d.className = 'bnr ' + (me || 'o');
   d.innerHTML = me === 's' ? '<b>密輸ターン</b><small>伏せるカードを1枚えらんでね</small>' : me === 'i' ? '<b>検査ターン</b><small>' + esc(s.name) + 'のカードを見破ろう</small>' : '<b>' + esc(s.name) + 'の密輸</b><small>検査するのは' + esc(i.name) + '</small>';
@@ -651,7 +670,7 @@ function turnBanner() {
   if (me) { UI.acted = false; const k = document.createElement('div'); k.className = 'blk'; document.body.appendChild(k); setTimeout(() => k.remove(), 1500); }
 }
 async function buySP(idx) { const p = S.players[idx]; S.spb[idx] = true; S.msg = p.name + 'がSPを買った（' + yen(spbuy(p)) + '）'; render(); await tick(idx, -2, spbuy(p), 80); p.sp = Math.min(spmax(p), p.sp + 1); const q = pos(idx); if (q) floatTxt({ x: q.x, y: q.y + 30 }, 'SP+1', 'sp'); render(); }
-async function useSusp() { if (!await pay(II(), 'susp', '候補を3枚にしぼる')) return; const k2 = insp().evo >= 2 && has(insp(), 'susp'), c = S.card.n, o = candidates().filter(n => n !== c).sort(() => Math.random() - .5).slice(0, k2 ? 1 : 2); S.susp = [c].concat(o); if (isMe(insp())) S.msg = '容疑は' + (k2 ? 2 : 3) + '枚にしぼれた！'; render(); }
+async function useSusp() { if (!await pay(II(), 'susp', '候補を3枚にしぼる')) return; const k2 = insp().evo >= 2 && has(insp(), 'susp'), c = S.card.n, o = shuf(candidates().filter(n => n !== c)).slice(0, k2 ? 1 : 2); S.susp = [c].concat(o); if (isMe(insp())) S.msg = '容疑は' + (k2 ? 2 : 3) + '枚にしぼれた！'; render(); }
 async function resolveDuel(pick) {
   busy = true;
   const c = S.card, si = SI(), ii = II(), s = smg(), i = insp(), hit = pick === c.duelA;
@@ -683,7 +702,7 @@ function payQ(ii) { const s = smg(), fk = S.fake > 0 && S.fakeBy === ii;
   const r = payPot(ii, 1); if (r && S.pinch) S.ppot = (S.ppot || 0) + 1; return r; }
 function payPot(idx, k) { if (S.fake > 0 && S.fakeBy === idx) { S.fake--; S.fpot++; return false; } move(idx, -1, k); return true; }
 async function payPotN(idx, amt, ms) { for (let j = 0; j < amt; j++) { payPot(idx, 1); render(); fly(idx, -1, 1, true); await sleep(ms); } }
-async function useSmg(idx, id) { const si = SI(), c = S.players[si].hand[idx]; await pay(si, id, { evid: '証拠を偽造する準備', duel: '天使と悪魔の一騎打ち！', dbl: '通ったら点数2倍！', jam: '1回だけウソがつける', mute: 'どれか1つの質問に黙秘するかも…', hack: '質問代をハッキングする' }[id]); c[id] = true; if (id === 'duel' && !isMe(S.players[si])) c.duelA = Math.random() < .5 ? 0 : 1; render(); }
+async function useSmg(idx, id) { const si = SI(), c = S.players[si].hand[idx]; await pay(si, id, { evid: '証拠を偽造する準備', duel: '天使と悪魔の一騎打ち！', dbl: '通ったら点数2倍！', jam: '1回だけウソがつける', mute: 'どれか1つの質問に黙秘するかも…', hack: '質問代をハッキングする' }[id]); c[id] = true; if (id === 'duel' && S.players[si].cpu) c.duelA = RND() < .5 ? 0 : 1; render(); }
 async function resolve(g, mirror) {
   busy = true;
   let c = S.card; const si = SI(), ii = II(), s = smg(), i = insp();
@@ -719,9 +738,10 @@ async function resolve(g, mirror) {
   if (!hit && c.evid && left(s)) {
     let k;
     if (isMe(s)) { waitEv = {}; render(); k = await new Promise(r => { waitEv.r = r; }); waitEv = null; }
+    else if (!s.cpu) { k = await remWait('ev'); if (!tcard(s, k)) k = s.hand.length ? { w: 'h', k: 0 } : { w: 'd', k: 0 }; }
     else { const all = s.hand.map((x, j) => ({ w: 'h', k: j, v: val(x.n) })).concat(s.deck.map((x, j) => ({ w: 'd', k: j, v: val(x.n) + .5 }))); k = all.reduce((a, b) => b.v < a.v ? b : a); }
     const back = { n: c.n, s: c.s }; let x;
-    if (k.w === 'd') { x = s.deck.splice(k.k, 1)[0]; s.deck.splice(Math.floor(Math.random() * (s.deck.length + 1)), 0, back); S.reveal.evidD = true; }
+    if (k.w === 'd') { x = s.deck.splice(k.k, 1)[0]; s.deck.splice(Math.floor(RND() * (s.deck.length + 1)), 0, back); S.reveal.evidD = true; }
     else { x = s.hand.splice(k.k, 1)[0]; s.hand.push(back); s.hand.sort((a, b) => a.n - b.n); }
     rec = x; S.reveal.evid = true;
     if (isMe(s)) await abfx('evid', '偽造証拠！ ' + (x.s || '') + lab(x.n) + 'を通したことにした');
@@ -734,11 +754,12 @@ async function resolve(g, mirror) {
   S.reveal.done = true; busy = false; render();
 }
 function nextTurn() {
+  S.T++; S.nx = null;
   S.players.forEach(p => p.used = {}); S.spb = {}; S.qpaid = 0; S.evoT = false; S.players.forEach(p => p.rwT = null); S.packed = false; S.pinch = false; S.ppot = 0; S.refund = false; S.burn = false; S.susp = null; S.duelPick = null; S.qcost = []; S.card = null; S.peek = null; S.fake = 0; S.fpot = 0; S.fakeBy = -1; S.qa = []; S.reveal = null; S.msg = ''; S.pot = 0; S.delta = S.players.map(() => 0);
   Object.assign(UI, { rwT: null, skp: null, spShown: false, duelK: null, forge: false, spAsk: false, tg: false, arm: false, gsheet: false, info: null, log: false, gn: null, gs: null, sel: null, placing: -1, placed: 0, flipK: -1 });
   if (S.players.every(p => !left(p))) { S.phase = 'end'; render(); return; }
   do { S.turn = (S.turn + 1) % S.players.length; } while (!left(smg()));
-  if (S.turn === 0) S.round++;
+  if (S.turn === S.first) S.round++;
   S.phase = 'smuggle'; drawCard(smg()); render(); turnBanner(); if (isMe(smg())) askSP(1520); step();
 }
 function smuggle(idx) {
@@ -748,24 +769,24 @@ function smuggle(idx) {
   render(); const hw = S.card.hack && isMe(insp()); if (hw) hackWarn(); if (isMe(insp())) { UI.acted = false; UI.spShown = false; askSP(hw ? 2250 : 0); } step();
 }
 async function step() {
-  if (busy) return; busy = true;
+  if (busy || (NET && !(S.phase === 'smuggle' ? smg() : insp()).cpu)) return; busy = true;
   try {
     await sleep(1100);
     if (S.phase === 'smuggle' && smg().cpu) {
-      const p = smg(), h = p.hand; let idx = Math.floor(Math.random() * h.length);
-      { const e = evoNext(p); if (e && !S.evoT && p.coins >= e.c + 20 && left(p) >= (p.evo ? 6 : 8) && Math.random() < .5) { await doEvo(SI()); } }
+      const p = smg(), h = p.hand; let idx = Math.floor(RND() * h.length);
+      { const e = evoNext(p); if (e && !S.evoT && p.coins >= e.c + 20 && left(p) >= (p.evo ? 6 : 8) && RND() < .5) { await doEvo(SI()); } }
       if (has(p, 'justice') && !p.justice && p.sp >= spc(p, 'justice')) p.justice = true;
-      if (has(p, 'steal') && !p.steal && p.sp >= SPC.steal && Math.random() < .7) p.steal = true;
-      if (!S.spb[SI()] && p.sp < spmax(p) && p.coins >= 40 && p.sp < Math.max(SPC[chOf(p).s], SPC[chOf(p).i]) && Math.random() < .45) { await buySP(SI()); await sleep(800); }
-      if (h.length > 4 && Math.random() < .35) { const lo = h.map((c, i) => [c.n, i]).filter(x => x[0] <= 6); if (lo.length) idx = rnd(lo)[1]; }
-      if (can(p, 'cheat') && p.coins >= 15 && (h.length <= 11 || S.draw) && Math.random() < .3) {
+      if (has(p, 'steal') && !p.steal && p.sp >= SPC.steal && RND() < .7) p.steal = true;
+      if (!S.spb[SI()] && p.sp < spmax(p) && p.coins >= 40 && p.sp < Math.max(SPC[chOf(p).s], SPC[chOf(p).i]) && RND() < .45) { await buySP(SI()); await sleep(800); }
+      if (h.length > 4 && RND() < .35) { const lo = h.map((c, i) => [c.n, i]).filter(x => x[0] <= 6); if (lo.length) idx = rnd(lo)[1]; }
+      if (can(p, 'cheat') && p.coins >= 15 && (h.length <= 11 || S.draw) && RND() < .3) {
         const lo = h.map((c, i) => [c.n, i]).filter(x => x[0] <= 5 && !h[x[1]].cheat), dlo = (p.deck || []).map((c, i) => [c.n, i]).filter(x => x[0] <= 5 && !p.deck[x[1]].cheat);
-        if (lo.length && (!dlo.length || Math.random() < .6)) { const k = rnd(lo)[1], cc = h[k]; await useCheat(k, rnd([11, 12, 13, 13])); await sleep(700); const kk = h.indexOf(cc); idx = Math.random() < .6 ? kk : Math.floor(Math.random() * h.length); }
+        if (lo.length && (!dlo.length || RND() < .6)) { const k = rnd(lo)[1], cc = h[k]; await useCheat(k, rnd([11, 12, 13, 13])); await sleep(700); const kk = h.indexOf(cc); idx = RND() < .6 ? kk : Math.floor(RND() * h.length); }
         else if (dlo.length) { await useCheat({ w: 'd', k: rnd(dlo)[1] }, rnd([11, 12, 13, 13])); await sleep(700); }
       }
-      if (can(p, 'flame') && left(p) >= 5) { if (p.sp >= 4 && Math.random() < .6) { await useFlame(4); await sleep(500); } else if (Math.random() < .4) { await useFlame(2); await sleep(500); } }
-      for (const id of ['dbl', 'jam', 'mute', 'hack', 'duel', 'evid']) if (can(p, id) && p.coins >= 15 && pts(h[idx].n) >= 7 && Math.random() < .4) { await useSmg(idx, id); await sleep(700); }
-      if (has(p, 'rewind') && !p.rwT && p.sp >= spc(p, 'rewind') && pts(h[idx].n) >= 8 && Math.random() < .7) { const all = h.filter((c, j) => j !== idx && c.n !== h[idx].n).concat((p.deck || []).filter(c => c.n !== h[idx].n)); if (all.length) p.rwT = all.reduce((a, b) => val(b.n) < val(a.n) ? b : a); }
+      if (can(p, 'flame') && left(p) >= 5) { if (p.sp >= 4 && RND() < .6) { await useFlame(4); await sleep(500); } else if (RND() < .4) { await useFlame(2); await sleep(500); } }
+      for (const id of ['dbl', 'jam', 'mute', 'hack', 'duel', 'evid']) if (can(p, id) && p.coins >= 15 && pts(h[idx].n) >= 7 && RND() < .4) { await useSmg(idx, id); await sleep(700); }
+      if (has(p, 'rewind') && !p.rwT && p.sp >= spc(p, 'rewind') && pts(h[idx].n) >= 8 && RND() < .7) { const all = h.filter((c, j) => j !== idx && c.n !== h[idx].n).concat((p.deck || []).filter(c => c.n !== h[idx].n)); if (all.length) p.rwT = all.reduce((a, b) => val(b.n) < val(a.n) ? b : a); }
       busy = false; smuggle(idx); return;
     }
     if (S.phase === 'inspect' && insp().cpu) await cpuInspect();
@@ -773,37 +794,37 @@ async function step() {
 }
 async function cpuInspect() {
   const i = insp(); let c = candidates();
-  if (has(i, 'retry') && !i.retry && i.sp >= spc(i, 'retry') && Math.random() < .7) i.retry = true;
-  if (!S.spb[II()] && i.sp < spmax(i) && i.coins >= 40 && i.sp < Math.max(SPC[chOf(i).s], SPC[chOf(i).i]) && Math.random() < .45) { await buySP(II()); await sleep(800); }
-  if (S.card.duel) { S.msg = i.name + 'が考えている…'; render(); await sleep(1400); busy = false; await resolveDuel(Math.random() < .5 ? 0 : 1); return; }
-  if (can(i, 'refund') && Math.random() < .6) { await useRefund(); await sleep(500); }
-  if (can(i, 'burn') && c.length > 5 && Math.random() < .45) { await useBurn(); await sleep(700); }
-  if (can(i, 'mirror') && c.length > 6 && Math.random() < .35) { if (await useMirror()) return; c = candidates(); }
-  if (can(i, 'susp') && c.length > 4 && Math.random() < .5) { await useSusp(); await sleep(1000); c = candidates(); }
+  if (has(i, 'retry') && !i.retry && i.sp >= spc(i, 'retry') && RND() < .7) i.retry = true;
+  if (!S.spb[II()] && i.sp < spmax(i) && i.coins >= 40 && i.sp < Math.max(SPC[chOf(i).s], SPC[chOf(i).i]) && RND() < .45) { await buySP(II()); await sleep(800); }
+  if (S.card.duel) { S.msg = i.name + 'が考えている…'; render(); await sleep(1400); busy = false; await resolveDuel(RND() < .5 ? 0 : 1); return; }
+  if (can(i, 'refund') && RND() < .6) { await useRefund(); await sleep(500); }
+  if (can(i, 'burn') && c.length > 5 && RND() < .45) { await useBurn(); await sleep(700); }
+  if (can(i, 'mirror') && c.length > 6 && RND() < .35) { if (await useMirror()) return; c = candidates(); }
+  if (can(i, 'susp') && c.length > 4 && RND() < .5) { await useSusp(); await sleep(1000); c = candidates(); }
   const hx = S.card.hack ? .6 : 1;
-  if (!S.qa.length && c.length > 5 && i.coins >= PACK + 15 && Math.random() < (window.PACKP != null ? window.PACKP : .3) * hx) { await buyPack(); await sleep(600); c = candidates(); }
-  if (c.length > 3 && i.coins >= 5 && Math.random() < (hx < 1 ? .7 : 1)) { await buy(0); await sleep(1100); c = candidates(); }
-  if (S.qa.length === 1 && c.length > 2 && i.coins >= 6 && Math.random() < .75 * hx) { await buy(1); await sleep(1100); c = candidates(); }
-  if (S.qa.length === 2 && i.coins >= 8 && Math.random() < .5 * hx) { await buy(2); await sleep(1100); c = candidates(); }
-  if (can(i, 'peek') && i.coins >= 15 && Math.random() < .5) { await usePeek(); await sleep(1100); }
-  if (can(i, 'fab') && Math.random() < .5) { await useFab(); await sleep(700); }
-  if (can(i, 'ask') && i.coins >= 15 && new Set(c.map(gofc)).size > 2 && Math.random() < .55) { await useAsk(); await sleep(1100); c = candidates(); }
-  const nums = c.filter(n => n !== JK); const gn = Math.random() < .08 && c.includes(JK) ? JK : (nums.length ? rnd(nums) : JK);
+  if (!S.qa.length && c.length > 5 && i.coins >= PACK + 15 && RND() < (window.PACKP != null ? window.PACKP : .3) * hx) { await buyPack(); await sleep(600); c = candidates(); }
+  if (c.length > 3 && i.coins >= 5 && RND() < (hx < 1 ? .7 : 1)) { await buy(0); await sleep(1100); c = candidates(); }
+  if (S.qa.length === 1 && c.length > 2 && i.coins >= 6 && RND() < .75 * hx) { await buy(1); await sleep(1100); c = candidates(); }
+  if (S.qa.length === 2 && i.coins >= 8 && RND() < .5 * hx) { await buy(2); await sleep(1100); c = candidates(); }
+  if (can(i, 'peek') && i.coins >= 15 && RND() < .5) { await usePeek(); await sleep(1100); }
+  if (can(i, 'fab') && RND() < .5) { await useFab(); await sleep(700); }
+  if (can(i, 'ask') && i.coins >= 15 && new Set(c.map(gofc)).size > 2 && RND() < .55) { await useAsk(); await sleep(1100); c = candidates(); }
+  const nums = c.filter(n => n !== JK); const gn = RND() < .08 && c.includes(JK) ? JK : (nums.length ? rnd(nums) : JK);
   let gs = null; const red = S.qa.find(q => q.k === 'red' && q.a != null) || (S.peek === '赤' || S.peek === '黒' ? { a: S.peek === '赤' } : null);
-  if (red && gn !== JK && new Set(nums.map(pts)).size <= 2 && i.coins >= SUITCOST && Math.random() < .45) gs = rnd(red.a ? ['♥', '♦'] : ['♠', '♣']);
+  if (red && gn !== JK && new Set(nums.map(pts)).size <= 2 && i.coins >= SUITCOST && RND() < .45) gs = rnd(red.a ? ['♥', '♦'] : ['♠', '♣']);
   let wide = false, gn2 = gn;
   const gp = [...new Set(nums.map(pts))].sort((a, b) => a - b);
   let allin = false;
-  if (can(i, 'allin') && i.coins >= 15 && new Set(nums).size === 1 && Math.random() < .6) allin = true;
-  if (can(i, 'wide') && i.coins >= 15 && gp.length >= 2 && gp.length <= 5 && Math.random() < .5) { wide = true; gs = null; gn2 = gp[Math.floor(gp.length / 2)]; }
+  if (can(i, 'allin') && i.coins >= 15 && new Set(nums).size === 1 && RND() < .6) allin = true;
+  if (can(i, 'wide') && i.coins >= 15 && gp.length >= 2 && gp.length <= 5 && RND() < .5) { wide = true; gs = null; gn2 = gp[Math.floor(gp.length / 2)]; }
   S.msg = i.name + '「' + (gs || '') + glab(gn2) + (wide ? '（±1）' : '') + '！」'; render(); await sleep(1100);
   busy = false; await resolve({ n: gn2, s: gs, wide, allin });
 }
 
 // ---- 演出 ----
-function pos(i) { const el = i <= -3 ? $('q' + (-3 - i)) : i < 0 ? $('pot') || document.querySelector('.slot') : $('seat' + i); if (!el) return null; const r = el.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; }
-function floatTxt(p, txt, cls) { const d = document.createElement('div'); d.className = 'ft ' + cls; d.textContent = txt; d.style.left = p.x + 'px'; d.style.top = p.y + 'px'; document.body.appendChild(d); setTimeout(() => d.remove(), 1300); }
-function fly(from, to, amt, quiet) {
+function pos(i) { if (FF) return null; const el = i <= -3 ? $('q' + (-3 - i)) : i < 0 ? $('pot') || document.querySelector('.slot') : $('seat' + i); if (!el) return null; const r = el.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; }
+function floatTxt(p, txt, cls) { if (FF) return; const d = document.createElement('div'); d.className = 'ft ' + cls; d.textContent = txt; d.style.left = p.x + 'px'; d.style.top = p.y + 'px'; document.body.appendChild(d); setTimeout(() => d.remove(), 1300); }
+function fly(from, to, amt, quiet) { if (FF) return;
   const a = pos(from), b = pos(to); if (!a || !b || !amt) return;
   const n = quiet ? 1 : Math.min(6, Math.max(2, Math.ceil(amt / 3)));
   for (let k = 0; k < n; k++) { const d = document.createElement('div'); d.className = 'fc'; d.textContent = '💴'; d.style.left = a.x + 'px'; d.style.top = a.y + 'px'; document.body.appendChild(d);
@@ -825,7 +846,7 @@ function qHTML(k) {
   const q = S.qa[k], meInsp = S.phase === 'inspect' && isMe(insp());
   if (q && UI.flipK !== k) return '<div class="q open" id="q' + k + '"><span>' + '①②③④'[k] + '</span><b>' + qtext(q) + '</b>' + (q.mute ? '<span class="ans" style="color:#bbb">黙秘</span>' : q.a == null ? '<span class="sub">…</span>' : '<span class="ans ' + (q.a ? 'y' : 'n') + '">' + (q.a ? 'はい' : 'いいえ') + '</span>') + '</div>';
   if (q) return '<div class="q open flip" id="q' + k + '"><span>' + '①②③④'[k] + '</span><b>' + qtext(q) + '</b><span class="sub">…</span></div>';
-  const placed = UI.placing === k ? UI.placed : 0, next = meInsp && k === S.qa.length && UI.placing < 0 && !busy && S.players[0].coins >= (S.card && S.card.hack ? HACK[k][1] : COST[k]);
+  const placed = UI.placing === k ? UI.placed : 0, next = meInsp && k === S.qa.length && UI.placing < 0 && !busy && meP().coins >= (S.card && S.card.hack ? HACK[k][1] : COST[k]);
   return '<div class="q' + (next ? ' next' : '') + '" id="q' + k + '"' + (next ? ' data-q="' + k + '"' : '') + '><span>' + ['① 大きさ', '② 数字の形', '③ 色・10点'][k] + '</span><span class="qc' + (placed ? ' drop' : '') + '">' + yen(placed) + '<br>/ ' + (UI.placing === k && S.qcost ? yen(S.qcost[k]) : S.card && S.card.hack && S.phase === 'inspect' ? '<span class="hk" data-k="' + k + '">' + yen(HACK[k][1] + hkb()) + '</span>' : yen(COST[k])) + '</span>' + (next ? '<span class="sub" style="font-size:11px">タップで置く</span>' : '') + '</div>';
 }
 function seatHTML(p, i) {
@@ -850,13 +871,13 @@ function money(i) { const v = DISP[i] != null ? DISP[i] : S.players[i].coins * 1
   requestAnimationFrame(anim);
 })();
 function skillNow() {
-  const me = S.players[0], c = chOf(me);
+  const me = meP(), c = chOf(me);
   if (S.phase === 'smuggle' && isMe(smg())) return c.s;
   if (S.phase === 'inspect' && isMe(insp())) return c.i;
   return null;
 }
 function skillReady(id) {
-  const me = S.players[0];
+  const me = meP();
   if (!id || busy || waitJ) return false; if (id === 'paw') return false; if (id === 'justice' || id === 'steal' || id === 'retry') return me[id] || me.sp >= spc(me, id); if (me.used[id] || me.sp < spc(me, id)) return false;
   if (id === 'justice') return me.justice || me.sp >= spc(me, 'justice');
   if (S.phase === 'smuggle') { const c = UI.sel != null ? me.hand[UI.sel] : null; if (!c) return id !== 'rewind' && (id !== 'cheat' || (S.draw && me.deck.length > 0)); return id === 'cheat' ? c.n !== JK : true; }
@@ -870,24 +891,26 @@ function skillReady(id) {
   return true;
 }
 function render() {
+  if (FF) return;
   const app = $('app');
+  if (!S && NL) { app.className = ''; app.innerHTML = lobbyHTML(); return; }
   if (!S) { app.className = ''; app.innerHTML = setupHTML(); return; }
   app.className = 'game';
-  const me = S.players[0];
-  let h = '<div class="top"><b>アストラルカーゴ</b><span class="sub"><span class="tag">練習</span> ラウンド ' + S.round + '</span><button class="pill sm" id="logbtn">ログ</button></div>';
-  h += '<div class="opps n' + (S.players.length - 1) + '">' + S.players.slice(1).map((p, k) => seatHTML(p, k + 1)).join('') + '</div>';
+  const me = meP();
+  let h = '<div class="top"><b>アストラルカーゴ</b><span class="sub"><span class="tag">' + (NET ? 'オンライン' : '練習') + '</span> ラウンド ' + S.round + '</span><button class="pill sm" id="logbtn">ログ</button>' + (NET ? '<button class="pill sm" id="quit">出る</button>' : '') + '</div>';
+  h += '<div class="opps n' + (S.players.length - 1) + '">' + S.players.slice(1).map((_, k) => { const i = (ME + k + 1) % S.players.length; return seatHTML(S.players[i], i); }).join('') + '</div>';
   h += '<div class="table" id="tbl"><div class="tin"><div class="center' + (S.card && S.card.duel ? ' dl' : '') + '"><div class="slot">' + (S.card && S.card.duel && (S.phase === 'inspect' || (S.reveal && S.reveal.duel)) ? duelHTML() : S.reveal ? cardHTML(S.reveal.c, 'big flip') : S.card ? cardHTML(null, 'big') + (S.card.dbl ? '<span class="dbl">×2</span>' : (S.card.jam && isMe(smg())) ? '<span class="dbl" style="background:#3aa0ff">ジャミング</span>' : S.card.mute ? '<span class="dbl" style="background:#777">黙秘</span>' : '') + (S.peek && !S.reveal && isMe(insp()) ? '<span class="dbl" style="top:auto;bottom:-10px;background:' + (S.peek === '赤' ? '#d8364a' : '#222') + '">👁 ' + S.peek + '</span>' : '') : '<div class="card big ghost"></div>') + '</div>';
   h += '<div class="side"><div class="pot" id="pot">' + (S.pot > 0 || S.card ? '<span class="stack">' + '<i></i>'.repeat(Math.min(12, Math.ceil((S.pot + (S.fpot || 0)) / 2))) + '</span>場 ' + yen(S.pot + (S.fpot || 0)) + (S.fpot && isMe(insp()) ? '<small class="fk">うち偽札' + yen(S.fpot) + '</small>' : '') : '') + '</div>' + (S.reveal ? '<div class="res ' + (S.reveal.hit ? 'c">捕まった！' : 'p">通った！') + '</div>' : '') + '<div class="msg">' + esc(S.msg) + '</div></div></div>';
   { const pk = canPack(); h += '<div class="qs' + (S.qa.length > 3 || pk ? ' four' : '') + '">' + (S.qa.length > 3 ? [0, 1, 2, 3] : [0, 1, 2]).map(qHTML).join('') + (pk ? '<div class="q pkq" data-pack="1"><img src="chars/pack0.webp" alt=""><b>パック</b><span class="qc">' + (S.card.hack ? '<span style="color:#ff6b6b">' + yen(PACK + 1) + '〜</span>' : yen(PACK)) + '</span><span class="sub" style="font-size:10px">5枚見て3枚</span></div>' : '') + '</div>'; }
   h += '</div></div>';
-  { const c = chOf(me), on = S.turn === 0 || II() === 0, role = S.turn === 0 ? '<span class="role">密輸</span>' : II() === 0 ? '<span class="role i">検査</span>' : '';
+  { const c = chOf(me), on = S.turn === ME || II() === ME, role = S.turn === ME ? '<span class="role">密輸</span>' : II() === ME ? '<span class="role i">検査</span>' : '';
     const sid = skillNow(), ready = skillReady(sid), armed = (UI.arm && sid === c.s) || (UI.tg && sid === c.i), usedNow = sid && me.used[sid];
-    h += '<div class="me"><div class="pl mine' + (on ? ' act' : '') + '"><div class="prow">' + ld(me.passed, 'l') + '<button class="frame" id="seat0" data-info="0" style="background-image:url(' + art(me, 'bust') + ')">' + (canEvo(me) ? '<span class="evob">⬆進化</span>' : '') + '</button>' + ld(me.caught, 'd') + '</div><div class="plate"><b>' + esc(me.name) + ' <span class="spc">SP ' + me.sp + '/' + spmax(me) + '</span>' + (me.boost ? '<span class="spc fl">🔥+' + me.boost + '</span>' : '') + '</b><span>所持金：' + money(0) + '</span></div></div>';
+    h += '<div class="me"><div class="pl mine' + (on ? ' act' : '') + '"><div class="prow">' + ld(me.passed, 'l') + '<button class="frame" id="seat' + ME + '" data-info="' + ME + '" style="background-image:url(' + art(me, 'bust') + ')">' + (canEvo(me) ? '<span class="evob">⬆進化</span>' : '') + '</button>' + ld(me.caught, 'd') + '</div><div class="plate"><b>' + esc(me.name) + ' <span class="spc">SP ' + me.sp + '/' + spmax(me) + '</span>' + (me.boost ? '<span class="spc fl">🔥+' + me.boost + '</span>' : '') + '</b><span>所持金：' + money(ME) + '</span></div></div>';
     const emb = side => { const id = side === 's' ? c.s : c.i, act = sid === id, rd = act && ready, ar = (act && armed) || ((id === 'justice' || id === 'steal' || id === 'retry') && me[id]) || (id === 'rewind' && !!UI.rwT && act) || id === 'paw', fill0 = 0, un = act && usedNow, fill = spc(me, id) ? Math.min(1, me.sp / spc(me, id)) : 1, g = side === 's' ? 'skg' : 'sk';
-      return '<button class="emb ' + side + (act ? ' cur' : '') + (rd ? ' ready' : '') + (ar ? ' armed' : '') + '" data-sk="' + side + '" style="--p:' + (fill * 100) + '%"><div class="ring"><img src="chars/' + g + '_off.webp" alt=""><img class="on" src="chars/' + g + '_on.webp" alt="" style="opacity:' + (rd || ar ? 1 : fill * .7) + '"></div><span>' + SK[id].n + (id === 'steal' && S.pinch && isMe(smg()) ? ' 発動中' : (id === 'justice' || id === 'steal' || id === 'retry') && me[id] ? ' 待機中' : id === 'rewind' && UI.rwT && sid === id ? ' セット' : id === 'paw' ? '' : ar ? ' ON' : un ? '（済）' : '') + '</span><small>' + (side === 's' ? '密輸' : '検査') + '・' + (SK[id].passive ? '常時' : 'SP' + (id === 'flame' ? '2/4' : spc(S && S.players[0], id))) + '</small></button>'; };
+      return '<button class="emb ' + side + (act ? ' cur' : '') + (rd ? ' ready' : '') + (ar ? ' armed' : '') + '" data-sk="' + side + '" style="--p:' + (fill * 100) + '%"><div class="ring"><img src="chars/' + g + '_off.webp" alt=""><img class="on" src="chars/' + g + '_on.webp" alt="" style="opacity:' + (rd || ar ? 1 : fill * .7) + '"></div><span>' + SK[id].n + (id === 'steal' && S.pinch && isMe(smg()) ? ' 発動中' : (id === 'justice' || id === 'steal' || id === 'retry') && me[id] ? ' 待機中' : id === 'rewind' && UI.rwT && sid === id ? ' セット' : id === 'paw' ? '' : ar ? ' ON' : un ? '（済）' : '') + '</span><small>' + (side === 's' ? '密輸' : '検査') + '・' + (SK[id].passive ? '常時' : 'SP' + (id === 'flame' ? '2/4' : spc(S && meP(), id))) + '</small></button>'; };
     h += '<div class="embs">' + emb('s') + emb('i') + '</div></div>'; }
   h += (S.phase === 'inspect' && isMe(insp()) ? boardHTML(smg()) : handHTML(me.hand)) + actHTML();
-  if (S.reveal && S.reveal.done && S.phase === 'reveal') h += '<div class="modal"><div class="pop rpop">' + winHTML(S.reveal) + resultHTML() + '<button class="btn" id="next">次へ</button></div></div>';
+  if (S.reveal && S.reveal.done && S.phase === 'reveal') h += '<div class="modal"><div class="pop rpop">' + winHTML(S.reveal) + resultHTML() + nextBtn() + '</div></div>';
   if (S.phase === 'end') h += '<div class="modal"><div class="pop">' + endHTML() + '</div></div>';
   if (UI.gsheet && S.phase === 'inspect' && isMe(insp())) h += guessHTML();
   if (UI.info != null) h += infoHTML(UI.info);
@@ -899,6 +922,7 @@ function render() {
   if (UI.pick && S.phase === 'smuggle' && isMe(smg())) h += '<div class="modal" data-close="1"><div class="pop" style="text-align:center"><b style="font-size:18px">' + (UI.pick === 'rw' ? '⏪ 巻き戻し：すり替え用のカードは？' : UI.pick === 'cheat' ? '⚡ 偽造：どのカードを書き換える？' : '🔥 原初の炎：どのカードに宿す？') + '</b><div class="sub">' + (UI.pick === 'rw' ? '当てられたら、伏せたカードがこのカードにすり替わるよ（同じ数字は選べない）' : '手札なら今すぐ出せる・山札ならいつ引くかはお楽しみ') + '</div>' + pickRows(me, 'pk', c => UI.pick === 'rw' ? (UI.sel != null && c !== me.hand[UI.sel] && c.n !== me.hand[UI.sel].n) : UI.pick === 'cheat' ? c.n !== JK && !c.cheat : !c.flame) + '<button class="btn ghost" id="closepop">やめる</button></div></div>';
   if (UI.forge && S.phase === 'smuggle' && isMe(smg()) && UI.ft != null) h += '<div class="modal" data-close="1"><div class="pop" style="text-align:center"><b style="font-size:18px">⚡ 偽造：何に書き換える？</b><div class="sub">' + esc(lab(tcard(me, UI.ft).n)) + (typeof UI.ft === 'object' && UI.ft.w === 'd' ? '（山札）' : '') + ' を…</div><div class="forge">' + [[11, 'j', 'SP+2'], [12, 'q', '場×2'], [13, 'k', '+¥5,000']].map(([n, a, d]) => '<button data-fg="' + n + '"><b>' + lab(n) + '</b><img src="chars/ab_' + a + '.webp" alt=""><small>' + d + '</small></button>').join('') + '</div><div class="sub">捕まると罰金2倍・相手にはバレないよ</div><button class="btn ghost" id="closepop">やめる</button></div></div>';
   if (UI.spAsk && canBuySP()) h += '<div class="modal"><div class="pop" style="text-align:center"><b style="font-size:18px">SPを買う？</b><div class="sub">' + yen(spbuy(me)) + ' で SP+1（今 SP ' + me.sp + '/' + spmax(me) + '）</div><div class="row"><button class="btn ghost" id="spno" style="flex:1">買わない</button><button class="btn" id="spyes" style="flex:1">買う</button></div></div></div>';
+  if (UI.quit) h += '<div class="modal"><div class="pop" style="text-align:center"><b style="font-size:18px">ゲームを抜ける？</b><div class="sub">' + (NET && NET.host ? 'あなたが部屋主なので、みんなのゲームも終わるよ' : 'あなたの番になると、ゲームが止まるよ') + '</div><div class="row"><button class="btn ghost" id="quitno" style="flex:1">つづける</button><button class="btn red" id="quityes" style="flex:1">抜ける</button></div></div></div>';
   if (UI.log) h += '<div class="modal" data-close="1"><div class="pop"><b>ログ</b><div class="log">' + (S.log.map(esc).join('<br>') || 'まだなし') + '</div><button class="btn ghost" id="closepop">とじる</button></div></div>';
   if (waitJ) { const w = waitJ, yb = (v) => '<button class="btn' + (w.tr === v && !w.canLie ? '' : ' ghost') + '" data-j="' + (v ? 1 : 0) + '" style="flex:1" ' + (!w.canLie && w.tr !== v ? 'disabled' : '') + '>' + (v ? 'はい' : 'いいえ') + '</button>';
     h += '<div class="sheet"><div class="box ans"><div class="sub">' + esc(insp().name) + 'からの質問</div><b class="aq">' + qtext(w.q) + '</b><div class="hint">' + (w.mode === 'joker' ? '🃏 ジョーカー：ウソをついてもOK' : w.mode === 'jam' ? '⚡ ジャミング：本当は「' + (w.tr ? 'はい' : 'いいえ') + '」。1回だけウソがつけるよ' : '正直に答えてね（本当は「' + (w.tr ? 'はい' : 'いいえ') + '」）') + '</div><div class="row">' + yb(true) + yb(false) + '</div>' + (w.canMute ? '<button class="btn sk2" data-j="m" style="width:100%;margin-top:8px">⚡ 黙秘する（この質問に答えない）</button>' : '') + '</div></div>'; }
@@ -924,13 +948,13 @@ function infoHTML(i) {
     + evoHTML(p, i) + '<button class="btn ghost" id="closepop">とじる</button></div></div>';
 }
 function evoHTML(p, i) { const L = EVO[chOf(p).id]; if (!L) return '';
-  return '<div class="evol"><b>🌟 進化</b>' + L.map((e, k) => '<div class="evr' + ((p.evo || 0) > k ? ' done' : '') + '"><span>' + ((p.evo || 0) > k ? '✓' : 'Lv' + (k + 1)) + '</span><div><b>' + esc(e.n) + '</b>（' + yen(e.c) + '）<br><small>' + esc(e.d) + '</small></div></div>').join('') + (i === 0 && canEvo(p) ? '<button class="btn" id="evogo">' + yen(evoNext(p).c) + 'で進化する</button>' : i === 0 && evoNext(p) ? '<div class="sub">自分の密輸ターンのはじめに、お金を払って進化できるよ（1ターン1回）</div>' : '') + '</div>'; }
+  return '<div class="evol"><b>🌟 進化</b>' + L.map((e, k) => '<div class="evr' + ((p.evo || 0) > k ? ' done' : '') + '"><span>' + ((p.evo || 0) > k ? '✓' : 'Lv' + (k + 1)) + '</span><div><b>' + esc(e.n) + '</b>（' + yen(e.c) + '）<br><small>' + esc(e.d) + '</small></div></div>').join('') + (i === ME && canEvo(p) ? '<button class="btn" id="evogo">' + yen(evoNext(p).c) + 'で進化する</button>' : i === ME && evoNext(p) ? '<div class="sub">自分の密輸ターンのはじめに、お金を払って進化できるよ（1ターン1回）</div>' : '') + '</div>'; }
 function guessHTML() {
-  const me = S.players[0], sc = UI.gs && UI.gn !== JK ? SUITCOST : 0, iid = chOf(me).i, tg = UI.tg && !me.used[iid];
+  const me = meP(), sc = UI.gs && UI.gn !== JK ? SUITCOST : 0, iid = chOf(me).i, tg = UI.tg && !me.used[iid];
   const v = UI.gn ? CATCH * (sc ? 3 : 1) * (tg && iid === 'allin' ? 3 : 1) : 0;
   let a = '<div class="sheet" data-close="1"><div class="box"><div class="gpick"><span>当てるカード</span><b' + (glitched() ? ' class="gl" data-l="' + glab(UI.gn) + '"' : '') + '>' + glab(UI.gn) + '</b></div>';
   a += '<div class="hint">' + (UI.gn === JK ? 'ジョーカーにスートはないよ' : 'スートも賭ける？（' + yen(SUITCOST) + '・数字とスートが当たればごほうび3倍）') + '</div><div class="suits"' + (UI.gn === JK ? ' hidden' : '') + '><button data-gs="" class="' + (!UI.gs ? 'on' : '') + '">なし</button>' + SU.map(s => '<button data-gs="' + s + '" class="' + (RED(s) ? 'r ' : '') + (UI.gs === s ? 'on' : '') + '">' + s + '</button>').join('') + '</div>';
-  if (tg) a += '<div class="hint" style="color:#9fd8ff">⚡ ' + SK[iid].n + ' ON（SP' + spc(S.players[0], iid) + '）</div>';
+  if (tg) a += '<div class="hint" style="color:#9fd8ff">⚡ ' + SK[iid].n + ' ON（SP' + spc(meP(), iid) + '）</div>';
   a += '<div class="row" style="margin-top:10px"><button class="btn ghost" id="closepop" style="flex:1">もどる</button><button class="btn red" id="guess" style="flex:2" ' + (UI.gn && me.coins >= sc ? '' : 'disabled') + '>' + (UI.gn ? (sc ? UI.gs : '') + (glitched() ? '？？？' : glab(UI.gn)) + (tg && iid === 'wide' && UI.gn !== JK ? '±1' : '') + ' で当てる（場' + yen(S.pot) + '＋' + yen(v) + '）' : '数字をえらんでね') + '</button></div></div></div>';
   return a;
 }
@@ -945,7 +969,7 @@ function boardHTML(p) {
   return '<div class="board"><div class="bh"><b>' + esc(p.name) + 'の出したカード' + '</b><span><i class="l">☥</i>通った <i class="d">☠</i>捕まった' + (cand ? ' <i class="n">▢</i>ありえない' : '') + '</span></div><div class="bts">' + tiles + '</div></div>';
 }
 function skpHTML(id) {
-  const me = S.players[0], k = SK[id], now = skillNow() === id, rd = skillReady(id), tog = id === 'justice' || id === 'steal' || id === 'retry', arm = ['dbl', 'jam', 'mute', 'hack', 'duel', 'evid'].includes(id), tgl = id === 'wide' || id === 'allin';
+  const me = meP(), k = SK[id], now = skillNow() === id, rd = skillReady(id), tog = id === 'justice' || id === 'steal' || id === 'retry', arm = ['dbl', 'jam', 'mute', 'hack', 'duel', 'evid'].includes(id), tgl = id === 'wide' || id === 'allin';
   const on = id === 'rewind' ? !!UI.rwT && now : tog ? me[id] : arm ? UI.arm && now : tgl ? UI.tg && now : false;
   let btn = '', note = '';
   if (k.passive) note = '🐾 いつでも自動で発動しているよ';
@@ -966,21 +990,22 @@ function handHTML(hand) {
   const W = WIDE() && $('tbl') ? Math.min($('tbl').clientWidth, 640) - 16 : $('app') ? Math.min($('app').clientWidth || innerWidth, 560) - 28 : innerWidth - 28;
   const cw = Math.round(Math.max(44, Math.min(WIDE() ? 104 : 70, W / 7.2, innerHeight * (WIDE() ? .13 : .075)))), ch = Math.round(cw * 1.42);
   const n = hand.length, step = n > 1 ? Math.min(cw * .65, (W - cw) / (n - 1)) : 0, x0 = (W - cw - step * (n - 1)) / 2, mid = (n - 1) / 2;
-  const me = S.players[0], dk = S.draw ? '<span class="dk">山札 ' + me.deck.length + '</span>' : '';
+  const me = meP(), dk = S.draw ? '<span class="dk">山札 ' + me.deck.length + '</span>' : '';
   return '<div class="hand" style="height:' + (ch + 22) + 'px;--cw:' + cw + 'px;--ch:' + ch + 'px">' + dk + hand.map((c, i) => { const d = i - mid, sel = UI.sel === i, rot = d * 1.3, y = Math.abs(d) * Math.abs(d) * .25 - (sel ? Math.round(ch * .2) : 0);
     return '<button data-h="' + i + '" style="left:' + (x0 + i * step) + 'px;transform:translateY(' + y + 'px) rotate(' + rot + 'deg);z-index:' + (sel ? 50 : i) + '">' + cardHTML(c, (sel ? 'sel' : '') + (UI.drawn === c ? ' drawn' : '')) + '</button>'; }).join('') + '</div>';
 }
 function actHTML() {
   if (S.phase === 'end') return '';
-  if (S.phase === 'smuggle' && isMe(smg())) { const me = S.players[0], cb = !S.spb[0] && me.sp < spmax(me) && me.coins >= spbuy(me) && !busy;
+  if (S.phase === 'smuggle' && isMe(smg())) { const me = meP(), cb = !S.spb[ME] && me.sp < spmax(me) && me.coins >= spbuy(me) && !busy;
     return '<div class="act"><div class="row"><button class="btn" id="go" style="flex:1" ' + (UI.sel == null || busy ? 'disabled' : '') + '>' + (UI.sel == null ? '密輸するカードを1枚えらんでね' : (UI.arm ? '⚡ ' + SK[chOf(me).s].n + 'をつけて' : '') + 'このカードを密輸する') + '</button></div></div>'; }
   if (S.phase === 'inspect' && isMe(insp()) && S.card.duel) return '<div class="act"><div class="hint" style="font-size:14px;color:var(--ink)">⚔️ 正々堂々の一騎打ち！ <b style="color:#ffe7a0">天使</b>を引けばあなたの勝ち</div><div class="hint">上の2枚のどちらかをタップしてね</div></div>';
   if (S.phase === 'inspect' && isMe(insp())) { const dis = busy || UI.placing >= 0 || S.packing;
-    const me = S.players[0], cb = !S.spb[0] && me.sp < spmax(me) && me.coins >= spbuy(me) && !dis;
+    const me = meP(), cb = !S.spb[ME] && me.sp < spmax(me) && me.coins >= spbuy(me) && !dis;
     return '<div class="act"><div class="row"><button class="btn ghost" id="pass" style="flex:1" ' + (dis ? 'disabled' : '') + '>通す</button><button class="btn red" id="openg" style="flex:2" ' + (dis || !UI.gn ? 'disabled' : '') + '>' + (UI.gn ? (glitched() ? '？？？' : glab(UI.gn)) + ' で当てる…' : 'カードを選んでね') + '</button></div>' + '<div class="hint">質問カードをタップでめくる・カード表から当てるカードを選ぶ</div></div>'; }
   if (S.phase === 'reveal') return '<div class="act"><div class="hint">結果を計算中…</div></div>';
   return '<div class="act"><div class="hint">' + (S.phase === 'smuggle' ? esc(smg().name) + 'がカードを選んでいるよ' : esc(insp().name) + 'が検査中…') + '</div></div>';
 }
+function nextBtn() { if (!NET || !S.nx || !S.nx[ME]) return '<button class="btn" id="next">次へ</button>'; return '<button class="btn" disabled>' + esc(S.players.filter((p, i) => !p.cpu && !S.nx[i]).map(p => p.name).join('・')) + 'を待っているよ</button>'; }
 function winHTML(R) { const w = R.hit ? insp() : smg(); return '<div class="winp"><img src="' + art(w, 'bustL') + '" alt=""><span>' + esc(w.name) + 'の勝ち！</span></div>'; }
 function resultHTML() {
   const R = S.reveal, c = R.c, cn = (c.s || '') + nlab(c.n);
@@ -1004,7 +1029,7 @@ function resultHTML() {
 }
 function endHTML() {
   const r = S.players.slice().sort((a, b) => b.coins - a.coins);
-  return '<h1 style="font-size:28px;text-align:center">結果</h1><div class="rank">' + r.map((p, i) => '<div><span>' + ['🥇', '🥈', '🥉'][i] + ' ' + esc(p.name) + '</span><span class="coin">' + yen(p.coins) + '</span></div>').join('') + '</div><button class="btn" id="again" style="width:100%">もう一回</button>';
+  return '<h1 style="font-size:28px;text-align:center">結果</h1><div class="rank">' + r.map((p, i) => '<div><span>' + ['🥇', '🥈', '🥉'][i] + ' ' + esc(p.name) + '</span><span class="coin">' + yen(p.coins) + '</span></div>').join('') + '</div><button class="btn" id="' + (NET ? 'toroom' : 'again') + '" style="width:100%">' + (NET ? '部屋にもどる' : 'もう一回') + '</button>';
 }
 const CFG0 = { c1: { fx: -8, fy: 0, fs: 100, bx: 14, by: -9, bs: 123, bo: 85 }, c2: { fx: -10, fy: -6, fs: 129, bx: 16, by: -34, bs: 128, bo: 88 }, c3: { fx: -11, fy: 0, fs: 100, bx: 14, by: 0, bs: 110, bo: 85 }, c4: { fx: -3, fy: -3, fs: 97, bx: 21, by: -25, bs: 121, bo: 85 }, c5: { fx: -6, fy: 0, fs: 100, bx: 14, by: -8, bs: 118, bo: 85 }, c6: { fx: -6, fy: 0, fs: 100, bx: 14, by: -6, bs: 120, bo: 85 }, c7: { fx: -6, fy: 0, fs: 100, bx: 10, by: -6, bs: 118, bo: 85 }, c8: { fx: -6, fy: 0, fs: 100, bx: 12, by: -4, bs: 118, bo: 85 } };
 const CFG = CFG0;
@@ -1012,12 +1037,12 @@ const fbStyle = id => { const c = CFG[id]; return 'transform:translate(' + c.fx 
 const bgStyle = id => { const c = CFG[id]; return 'height:' + c.bs * 3 + '%;left:' + (50 + c.bx) + '%;top:' + c.by + '%'; };
 function setupHTML() {
   return '<div class="setup" style="margin:auto 0;display:grid;gap:18px"><div class="s-head"><h1 class="logo">アストラルカーゴ</h1><div class="sub">伏せた1枚を、となりの検査員にバレずに通せ。</div></div>'
-    + '<div class="s-chars"><div class="sub" style="margin-bottom:6px;display:flex;justify-content:space-between;align-items:center">キャラ（名前は仮）</div><div class="chars" id="chars">' + CH.concat(CH, CH).map((c, k) => '<button class="ch' + (UI.ch === c.id && k >= CH.length && k < CH.length * 2 ? ' on' : '') + '" data-ch="' + c.id + '" data-k="' + k + '"><div class="pic"><div class="bg" style="opacity:' + CFG[c.id].bo / 100 + '"><img src="chars/' + c.id + '_bg.webp" alt="" style="' + bgStyle(c.id) + '"></div><div class="fb" style="background-image:url(chars/' + c.id + '.webp);' + fbStyle(c.id) + '"></div></div><b>' + esc(c.name) + '</b><div class="sks">' + [c.s, c.i].map(id => '<div><span class="sk ' + (SK[id].side === '密輸' ? 's' : 'i') + '">' + SK[id].side + '⚡' + SK[id].n + '・' + (SK[id].passive ? '常時' : 'SP' + (id === 'flame' ? '2/4' : spc(S && S.players[0], id))) + '</span><br>' + esc(SK[id].d) + '</div>').join('') + '</div></button>').join('') + '</div><div class="dots">' + CH.map(c => '<i class="' + (UI.ch === c.id ? 'on' : '') + '"></i>').join('') + '</div></div>'
+    + '<div class="s-chars"><div class="sub" style="margin-bottom:6px;display:flex;justify-content:space-between;align-items:center">キャラ（名前は仮）</div><div class="chars" id="chars">' + CH.concat(CH, CH).map((c, k) => '<button class="ch' + (UI.ch === c.id && k >= CH.length && k < CH.length * 2 ? ' on' : '') + '" data-ch="' + c.id + '" data-k="' + k + '"><div class="pic"><div class="bg" style="opacity:' + CFG[c.id].bo / 100 + '"><img src="chars/' + c.id + '_bg.webp" alt="" style="' + bgStyle(c.id) + '"></div><div class="fb" style="background-image:url(chars/' + c.id + '.webp);' + fbStyle(c.id) + '"></div></div><b>' + esc(c.name) + '</b><div class="sks">' + [c.s, c.i].map(id => '<div><span class="sk ' + (SK[id].side === '密輸' ? 's' : 'i') + '">' + SK[id].side + '⚡' + SK[id].n + '・' + (SK[id].passive ? '常時' : 'SP' + (id === 'flame' ? '2/4' : spc(S && meP(), id))) + '</span><br>' + esc(SK[id].d) + '</div>').join('') + '</div></button>').join('') + '</div><div class="dots">' + CH.map(c => '<i class="' + (UI.ch === c.id ? 'on' : '') + '"></i>').join('') + '</div></div>'
     + '<div class="s-opts"><details class="box rule"><summary><b>あそびかた</b>（タップで開く）</summary>・カードは 1〜13＋ジョーカー（スートはランダム）。「5枚スタート」なら5枚を手札にして残りは山札、自分のターンのはじめに1枚引く。所持金は<b>¥100,000</b>から。<br>・カードの点数は<b>数字×¥1,000</b>。10・J・Q・Kは<b>どれも10点札</b>（¥10,000）。ジョーカーは¥20,000。<br>・自分の番：1枚を伏せて出す。左どなりが検査員。<br>・検査員：伏せた質問カードに<b>お金を置くとめくれる</b>（①¥1,000 → ②¥2,000 → ③¥3,000）。何の質問が出るかはお楽しみ。払ったお金は<b>場に積み上がる</b>。<br>・<b>捕まえたら</b>：検査員は場のお金＋<b>ごほうび¥15,000</b>。密輸した人は<b>カードの点数ぶん罰金</b>。10・J・Q・Kは質問ではどれも「10」として答えるけど、当てるときは<b>1枚ずつ</b>言う。<br>・<b>通ったら</b>：密輸した人が場のお金＋<b>カードの点数ぶん</b>もらう。<br>・スートにも賭けるなら¥3,000。数字＋スートが当たればごほうび<b>3倍</b>。<br>・<b>ジョーカー</b>は質問にウソをついてもいい。<br>・<b>J・Q・Kのアビリティ</b>：Jは通ったらSP+2、Qは通ったら場のお金が2倍、Kは通ったら+¥5,000（捕まったら罰金も+¥5,000）。<br>・<b>⚡技</b>：キャラごとに<b>密輸の技</b>と<b>検査の技</b>が1つずつ。<b>SP</b>を使って発動（1ターンに1回まで）。SPは勝負に<b>勝つと+1、負けると+3</b>たまる（最大10）。自分の番のはじめに<b>¥2,000で+1SP</b>買える。技によっては相手にバレないものもある。<br>・全員のカード（手札と山札）がなくなったら終わり。お金が多い人の勝ち。</details>'
     + '<div><div class="sub" style="margin-bottom:6px">練習の人数</div><div class="row"><button class="pill ' + (UI.players === 2 ? 'on' : '') + '" data-np="2">1対1</button><button class="pill ' + (UI.players === 3 ? 'on' : '') + '" data-np="3">1対1対1</button></div></div>'
     + '<div><div class="sub" style="margin-bottom:6px">手札</div><div class="row"><button class="pill ' + (UI.dm === 'draw' ? 'on' : '') + '" data-dm="draw">' + HAND0 + '枚スタート＋毎ターン1枚引く</button><button class="pill ' + (UI.dm === 'all' ? 'on' : '') + '" data-dm="all">全部手札</button></div></div>'
     + '<div><div class="sub" style="margin-bottom:6px">ありえないカードを暗くする</div><div class="row"><button class="pill ' + (UI.showCand ? 'on' : '') + '" data-sc="1">表示する</button><button class="pill ' + (!UI.showCand ? 'on' : '') + '" data-sc="0">表示しない</button></div></div>'
-    + '<div class="modes"><button class="btn" id="start">練習する<small>CPUと対戦</small></button><button class="btn ghost" disabled>みんなで遊ぶ<small>準備中</small></button></div></div></div>';
+    + '<div class="modes"><button class="btn" id="start">練習する<small>CPUと対戦</small></button><button class="btn ghost" id="online">みんなで遊ぶ<small>オンライン・2〜3人</small></button></div></div></div>';
 }
 
 document.addEventListener('click', async e => {
@@ -1027,25 +1052,25 @@ document.addEventListener('click', async e => {
   if (t.id === 'closepop') { UI.gsheet = false; UI.info = null; UI.log = false; UI.forge = false; UI.pick = null; UI.skp = null; render(); return; }
   if (t.id === 'logbtn') { UI.log = true; render(); return; }
   if (t.dataset.info != null && S) { UI.info = +t.dataset.info; render(); return; }
-  if (t.dataset.sk && S) { const me = S.players[0]; UI.skp = t.dataset.sk === 's' ? chOf(me).s : chOf(me).i; render(); return; }
-  if (t.dataset.fl && S && UI.skp === 'flame') { UI.skp = null; if (!skillReady('flame') || S.players[0].sp < +t.dataset.fl) { render(); return; } busy = true; render(); await useFlame(+t.dataset.fl); busy = false; render(); return; }
+  if (t.dataset.sk && S) { const me = meP(); UI.skp = t.dataset.sk === 's' ? chOf(me).s : chOf(me).i; render(); return; }
+  if (t.dataset.fl && S && UI.skp === 'flame') { UI.skp = null; if (!skillReady('flame') || meP().sp < +t.dataset.fl) { render(); return; } await act({ k: 'flame', t: +t.dataset.fl }); return; }
   if (t.id === 'skgo' && S && UI.skp) {
-    const me = S.players[0], id = UI.skp; UI.skp = null;
+    const me = meP(), id = UI.skp; UI.skp = null;
     if (skillNow() !== id || id === 'paw') { render(); return; }
     if (!skillReady(id) && !(UI.arm && id === chOf(me).s) && !(UI.tg && id === chOf(me).i) && !((id === 'justice' || id === 'steal' || id === 'retry') && me[id]) && !(id === 'rewind' && UI.rwT)) { render(); return; }
-    if (id === 'cheat') { if (UI.sel == null) { if (S.draw && me.deck.length) { UI.pick = 'cheat'; render(); return; } UI.info = 0; render(); return; } UI.ft = UI.sel; UI.forge = true; render(); return; }
-    if (id === 'flame') { if (UI.sel == null) { if (S.draw && me.deck.length) { UI.pick = 'flame'; render(); return; } UI.info = 0; render(); return; } busy = true; await useFlame(UI.sel); busy = false; render(); return; }
-    if (id === 'burn') { busy = true; render(); await useBurn(); busy = false; render(); return; }
-    if (id === 'refund') { busy = true; render(); await useRefund(); busy = false; render(); return; }
-    if (id === 'fab') { busy = true; render(); await useFab(); busy = false; render(); return; }
-    if (id === 'susp') { busy = true; render(); await useSusp(); busy = false; render(); return; }
-    if (id === 'mirror') { busy = true; render(); if (!await useMirror()) { busy = false; render(); } return; }
-    if (id === 'justice' || id === 'steal' || id === 'retry') { me[id] = !me[id]; render(); return; }
+    if (id === 'cheat') { if (UI.sel == null) { if (S.draw && me.deck.length) { UI.pick = 'cheat'; render(); return; } UI.info = ME; render(); return; } UI.ft = UI.sel; UI.forge = true; render(); return; }
+    if (id === 'flame') { if (UI.sel == null) { if (S.draw && me.deck.length) { UI.pick = 'flame'; render(); return; } UI.info = ME; render(); return; } busy = true; await useFlame(UI.sel); busy = false; render(); return; }
+    if (id === 'burn') { await act({ k: 'sk', s: 'burn' }); return; }
+    if (id === 'refund') { await act({ k: 'sk', s: 'refund' }); return; }
+    if (id === 'fab') { await act({ k: 'sk', s: 'fab' }); return; }
+    if (id === 'susp') { await act({ k: 'sk', s: 'susp' }); return; }
+    if (id === 'mirror') { await act({ k: 'sk', s: 'mirror' }); return; }
+    if (id === 'justice' || id === 'steal' || id === 'retry') { act({ k: 'tog', s: id, v: !me[id] }); return; }
     if (id === 'rewind') { if (UI.rwT) { UI.rwT = null; render(); return; } UI.pick = 'rw'; render(); return; }
     if (id === 'dbl' || id === 'jam' || id === 'mute' || id === 'hack' || id === 'duel' || id === 'evid') { UI.arm = !UI.arm; render(); return; }
     if (id === 'wide' || id === 'allin') { UI.tg = !UI.tg; render(); return; }
-    if (id === 'ask') { busy = true; render(); await useAsk(); busy = false; render(); return; }
-    if (id === 'peek') { busy = true; render(); await usePeek(); busy = false; render(); return; }
+    if (id === 'ask') { await act({ k: 'sk', s: 'ask' }); return; }
+    if (id === 'peek') { await act({ k: 'sk', s: 'peek' }); return; }
     return;
   }
   if (t.dataset.ch) { chLock = Date.now() + 900; chSync(+t.dataset.k); centerCh(true); setTimeout(chNorm, 950); return; }
@@ -1054,37 +1079,38 @@ document.addEventListener('click', async e => {
   if (t.dataset.sc) { UI.showCand = t.dataset.sc === '1'; render(); return; }
   if (t.id === 'start') { newGame(UI.players); return; }
   if (t.id === 'again') { S = null; render(); centerCh(); return; }
-  if (t.dataset.ev != null && waitEv && waitEv.r) { const r = waitEv.r, [w, k] = t.dataset.ev.split(':'); waitEv.r = null; waitEv.done = true; r({ w, k: +k }); render(); return; }
-  if (t.dataset.j && waitJ) { const r = waitJ.r; waitJ = null; r(t.dataset.j === 'm' ? 'm' : t.dataset.j === '1'); return; }
+  if (t.dataset.ev != null && waitEv && waitEv.r) { const [w, k] = t.dataset.ev.split(':'); act({ k: 'ev', v: { w, k: +k } }); return; }
+  if (t.dataset.j && waitJ) { act({ k: 'ans', v: t.dataset.j === 'm' ? 'm' : t.dataset.j === '1' }); return; }
   if (!S) return;
-  if (t.id === 'next' && S.phase === 'reveal' && S.reveal.done) { nextTurn(); return; }
+  if (t.id === 'next' && S.phase === 'reveal' && S.reveal.done) { act({ k: 'next' }); return; }
   if (t.dataset.h != null && S.phase === 'smuggle' && isMe(smg())) { UI.sel = +t.dataset.h; render(); return; }
-  if (t.dataset.da != null && S && UI.duelK != null) { const k = UI.duelK; UI.duelK = null; S.players[0].hand[k].duelA = +t.dataset.da; smuggle(k); return; }
-  if (t.dataset.pk && S && UI.pick === 'rw') { const [w, k] = t.dataset.pk.split(':'); UI.pick = null; UI.rwT = tcard(S.players[0], { w, k: +k }); render(); return; }
-  if (t.dataset.rg != null && waitRe && waitRe.r) { const r = waitRe.r; waitRe.r = null; r(+t.dataset.rg); return; }
+  if (t.dataset.da != null && S && UI.duelK != null) { act({ k: 'da', i: UI.duelK, a: +t.dataset.da }); return; }
+  if (t.dataset.pk && S && UI.pick === 'rw') { const [w, k] = t.dataset.pk.split(':'); UI.pick = null; UI.rwT = tcard(meP(), { w, k: +k }); render(); return; }
+  if (t.dataset.rg != null && waitRe && waitRe.r) { act({ k: 're', v: +t.dataset.rg }); return; }
   if (t.dataset.pk && S && UI.pick) { const [w, k] = t.dataset.pk.split(':'), x = { w, k: +k }, pk = UI.pick; UI.pick = null;
     if (w === 'h') { UI.sel = +k; }
     if (pk === 'cheat') { UI.ft = w === 'h' ? +k : x; UI.forge = true; render(); return; }
     busy = true; render(); await useFlame(w === 'h' ? +k : x); busy = false; render(); return; }
-  if (t.dataset.fg && S && UI.forge && UI.ft != null) { UI.forge = false; busy = true; render(); await useCheat(UI.ft, +t.dataset.fg); UI.ft = null; busy = false; render(); return; }
+  if (t.dataset.fg && S && UI.forge && UI.ft != null) { UI.forge = false; const x = UI.ft; UI.ft = null; await act({ k: 'cheat', x, n: +t.dataset.fg }); return; }
   if (t.dataset.pq != null && UI.pack && UI.pack.st === 3) { const k = +t.dataset.pq, sel = UI.pack.sel; if (sel.includes(k)) sel.splice(sel.indexOf(k), 1); else if (sel.length < 3) sel.push(k); render(); return; }
-  if (t.id === 'packgo' && UI.pack && UI.pack.sel.length === 3 && waitPack) { const r = waitPack; r(UI.pack.sel.slice().sort((a, b) => a - b)); return; }
-  if (t.id === 'evogo' && S && canEvo(S.players[0])) { busy = true; UI.info = null; await doEvo(0); busy = false; render(); return; }
+  if (t.id === 'packgo' && UI.pack && UI.pack.sel.length === 3 && waitPack) { act({ k: 'pp', v: UI.pack.sel.slice().sort((a, b) => a - b) }); return; }
+  if (t.id === 'evogo' && S && canEvo(meP())) { UI.info = null; await act({ k: 'evo' }); return; }
   if (t.id === 'spno') { UI.spAsk = false; render(); return; }
-  if (t.id === 'spyes' && S && canBuySP()) { UI.spAsk = false; const idx = 0; busy = true; render(); await buySP(idx); busy = false; render(); return; }
-  if (t.id === 'buysp' && ((S.phase === 'smuggle' && isMe(smg())) || (S.phase === 'inspect' && isMe(insp()) && UI.placing < 0)) && !busy && !S.spb[0]) { busy = true; await buySP(0); busy = false; render(); return; }
-  if (t.id === 'go' && UI.sel != null && !busy) { const k = UI.sel, me = S.players[0], sid = chOf(me).s; UI.sel = null;
-    if (UI.arm && !me.used[sid] && me.sp >= spc(me, sid)) { UI.arm = false; busy = true; await useSmg(k, sid); busy = false; if (sid === 'duel') { UI.duelK = k; render(); return; } }
-    UI.arm = false; if (UI.rwT) { me.rwT = UI.rwT; UI.rwT = null; } smuggle(k); return; }
+  if (t.id === 'spyes' && S && canBuySP()) { UI.spAsk = false; await act({ k: 'sp' }); return; }
+  if (t.id === 'buysp' && ((S.phase === 'smuggle' && isMe(smg())) || (S.phase === 'inspect' && isMe(insp()) && UI.placing < 0)) && !busy && !S.spb[ME]) { await act({ k: 'sp' }); return; }
+  if (t.id === 'go' && UI.sel != null && !busy) { const k = UI.sel, me = meP(), sid = chOf(me).s; UI.sel = null;
+    const arm = !!UI.arm && !me.used[sid] && me.sp >= spc(me, sid); UI.arm = false; let rw = null;
+    if (UI.rwT) { const h = me.hand.indexOf(UI.rwT), d = (me.deck || []).indexOf(UI.rwT); rw = h >= 0 ? { w: 'h', k: h } : d >= 0 ? { w: 'd', k: d } : null; UI.rwT = null; }
+    await act({ k: 'go', i: k, arm, rw }); return; }
   if (S.phase === 'inspect' && isMe(insp()) && !busy && !S.packing && UI.placing < 0) {
-    if (t.dataset.pack && canPack()) { busy = true; render(); await buyPack(); busy = false; render(); return; }
-    if (t.dataset.q != null && +t.dataset.q === S.qa.length) { const hk = t.querySelector('.hk'), ov = hk && hk.dataset.v ? +hk.dataset.v : null; busy = true; render(); await buy(+t.dataset.q, false, ov); busy = false; render(); return; }
-    if (t.dataset.dc != null && S.card.duel) { resolveDuel(+t.dataset.dc); return; }
+    if (t.dataset.pack && canPack()) { await act({ k: 'pack' }); return; }
+    if (t.dataset.q != null && +t.dataset.q === S.qa.length) { const hk = t.querySelector('.hk'), ov = hk && hk.dataset.v ? +hk.dataset.v : null; await act({ k: 'q', s: +t.dataset.q, ov }); return; }
+    if (t.dataset.dc != null && S.card.duel) { act({ k: 'dc', a: +t.dataset.dc }); return; }
     if (t.id === 'openg') { UI.gsheet = true; render(); return; }
     if (t.dataset.gn) { UI.gn = +t.dataset.gn; render(); return; }
     if (t.dataset.gs != null) { UI.gs = t.dataset.gs || null; render(); return; }
-    if (t.id === 'pass') { resolve(null); return; }
-    if (t.id === 'guess' && UI.gn) { UI.gsheet = false; const me = S.players[0], iid = chOf(me).i, on = !!UI.tg && !me.used[iid]; UI.tg = false; resolve({ n: UI.gn, s: UI.gn === JK ? null : UI.gs, wide: on && iid === 'wide' && UI.gn !== JK, allin: on && iid === 'allin' }); return; }
+    if (t.id === 'pass') { act({ k: 'pass' }); return; }
+    if (t.id === 'guess' && UI.gn) { UI.gsheet = false; const me = meP(), iid = chOf(me).i, on = !!UI.tg && !me.used[iid]; UI.tg = false; act({ k: 'guess', g: { n: UI.gn, s: UI.gn === JK ? null : UI.gs, wide: on && iid === 'wide' && UI.gn !== JK, allin: on && iid === 'allin' } }); return; }
   }
 });
 let fontOn = false;
@@ -1108,7 +1134,254 @@ document.addEventListener('scroll', e => { const el = e.target; if (!el || el.id
   chSync(best); chNorm();
 }, 120); }, true);
 function centerCh(smooth) { const el = $('chars'); if (!el) return; const c = el.querySelector('.ch.on'); if (!c) return; const er = el.getBoundingClientRect(), cr = c.getBoundingClientRect(); const d = (cr.left + cr.width / 2) - (er.left + er.width / 2); if (Math.abs(d) < 3) return; el.scrollTo({ left: Math.round(el.scrollLeft + d), behavior: smooth ? 'smooth' : 'auto' }); }
-render(); centerCh(); addEventListener("resize", () => S && render()); document.fonts && document.fonts.ready.then(() => S && fitTable());
+// ---- オンライン対戦（合言葉の部屋・PeerJS） ----
+// 全員の端末で同じ乱数・同じ順番でゲームを進め、操作(op)だけを送り合う。部屋主が操作の記録(log)を持ち、切れた人には記録を送り直す。
+const SKEY = 'astral-net', NCODE = 6, PRE = 'astralcargo-v1-';
+const uid = () => Array.from(crypto.getRandomValues(new Uint32Array(2)), x => x.toString(36)).join('');
+const store = { get() { try { return JSON.parse(sessionStorage.getItem(SKEY)); } catch (_) { return null; } }, set(v) { try { v ? sessionStorage.setItem(SKEY, JSON.stringify(v)) : sessionStorage.removeItem(SKEY); } catch (_) {} } };
+const tabPid = () => { try { let p = sessionStorage.getItem('astral-pid'); if (!p) sessionStorage.setItem('astral-pid', p = uid()); return p; } catch (_) { return uid(); } };
+const nameGet = () => { try { return localStorage.getItem('astral-name') || ''; } catch (_) { return ''; } };
+const cleanName = s => String(s || '').replace(/\s+/g, ' ').trim().slice(0, 8) || 'ななし';
+const okCh = id => CH.some(c => c.id === id) ? id : 'c1';
+let NET = null, REM = null, queue = [], pumping = false;
+let NL = null; // 部屋の画面 { st:'menu'|'wait'|'room', name, code, err }
+
+function loadPeer() { return window.Peer ? Promise.resolve() : new Promise((res, rej) => { const s = document.createElement('script'); s.src = 'peerjs.min.js'; s.onload = res; s.onerror = () => rej(new Error('load')); document.head.appendChild(s); }); }
+function saveNet() { if (!NET) return; const N = NET; store.set({ at: Date.now(), host: N.host, code: N.code, pid: N.pid, name: N.name, ch: N.ch, room: N.host ? { list: N.list.map(m => ({ pid: m.pid, name: m.name, ch: m.ch })), dm: N.dm, cpu: N.cpu } : null, game: N.host && N.game ? { gid: N.game.gid, cfg: N.game.cfg, log: N.game.log } : null }); }
+function netBar(txt) { let b = $('netbar'); if (!txt) { if (b) b.remove(); return; } if (!b) { b = document.createElement('div'); b.id = 'netbar'; document.body.appendChild(b); } b.textContent = txt; }
+async function wake() { try { if (NET && NET.game && navigator.wakeLock && document.visibilityState === 'visible') await navigator.wakeLock.request('screen'); } catch (_) {} }
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') { wake(); if (NET && NET.kick) NET.kick(); } });
+
+function mkNet(o) { NET = Object.assign({ host: false, code: '', pid: uid(), name: 'ななし', ch: 'c1', list: [], dm: UI.dm, cpu: false, game: null, sent: [], done: new Set() }, o); return NET; }
+function send(conn, m) { try { if (conn && conn.open) conn.send(m); } catch (_) {} }
+function fail(msg) { const n = NL ? NL.name : nameGet(); if (NET && NET.peer) try { NET.peer.destroy(); } catch (_) {} NET = null; store.set(null); netBar(null); NL = { st: 'menu', name: n, code: '', err: msg }; if (!S) render(); }
+
+// --- 部屋主 ---
+async function hostRoom(saved) {
+  try { await loadPeer(); } catch (_) { return fail('通信の準備ができなかったよ。電波を確認してね'); }
+  const N = mkNet(saved ? { host: true, code: saved.code, pid: saved.pid, name: saved.name, ch: saved.ch, dm: saved.room.dm, cpu: saved.room.cpu } : { host: true, name: cleanName(NL.name), ch: UI.ch, code: String(crypto.getRandomValues(new Uint32Array(1))[0] % 900000 + 100000) });
+  N.list = saved ? saved.room.list.map(m => ({ ...m, conn: null, on: m.pid === N.pid })) : [{ pid: N.pid, name: N.name, ch: N.ch, on: true }];
+  if (saved && saved.game) { N.game = saved.game; N.game.ids = new Set(N.game.log.map(e => e.op.id)); }
+  let tries = 0;
+  const open = () => {
+    const P = N.peer = new Peer(PRE + N.code, window.PEER_OPTS || {});
+    P.on('open', () => { if (NET !== N) return; tries = 0; N.up = true; NL = N.game ? NL : { st: 'room' }; saveNet(); hostBar(); if (!S) render(); });
+    P.on('connection', c => hostConn(N, c));
+    P.on('disconnected', () => { if (NET === N && !P.destroyed) setTimeout(() => { if (NET === N && !P.destroyed && P.disconnected) try { P.reconnect(); } catch (_) {} }, 1500); });
+    P.on('error', e => { if (NET !== N) return;
+      if (e.type === 'unavailable-id') { P.destroy(); if (saved && ++tries < 40) { setTimeout(() => NET === N && open(), 3000); } else if (!saved && ++tries < 5) { N.code = String(crypto.getRandomValues(new Uint32Array(1))[0] % 900000 + 100000); open(); } else fail('部屋を作れなかったよ。もう一度ためしてね'); }
+      else if (!N.up && !saved) fail('つながらなかったよ。電波を確認してもう一度ためしてね'); });
+  };
+  N.kick = () => { const P = N.peer; if (P && P.disconnected && !P.destroyed) try { P.reconnect(); } catch (_) {} };
+  open();
+  if (N.game) startLocal(N.game.cfg, 0, N.game.log);
+}
+function hostConn(N, c) {
+  let m = null; c.last = Date.now();
+  c.on('data', d => { c.last = Date.now(); if (NET !== N || !d || typeof d !== 'object') return;
+    if (d.t === 'hi') {
+      const pid = String(d.pid || ''); m = N.list.find(x => x.pid === pid && x.pid !== N.pid);
+      if (!m) { if (N.game) return send(c, { t: 'no', why: 'もうゲームが始まっている部屋だよ' }); if (N.list.length >= 3) return send(c, { t: 'no', why: 'この部屋は満員だよ' }); m = { pid }; N.list.push(m); }
+      if (m.conn && m.conn !== c) try { m.conn.close(); } catch (_) {}
+      m.conn = c; m.on = true; if (!N.game) { m.name = cleanName(d.name); m.ch = okCh(d.ch); if (N.list.length > 2) N.cpu = false; }
+      hostRoomCast(); if (N.game) { const G = N.game, same = d.gid === G.gid; if (!same) send(c, { t: 'start', gid: G.gid, cfg: G.cfg, me: N.list.indexOf(m) }); const from = same ? Math.max(0, d.n | 0) : 0; send(c, { t: 'log', gid: G.gid, from, e: G.log.slice(from), re: 1 }); }
+    } else if (!m || m.conn !== c) return;
+    else if (d.t === 'me' && !N.game) { m.name = cleanName(d.name); m.ch = okCh(d.ch); hostRoomCast(); }
+    else if (d.t === 'op' && N.game && d.gid === N.game.gid) hostLog(N.list.indexOf(m), d.op);
+    else if (d.t === 'bye') { drop(true); }
+  });
+  const drop = bye => { if (NET !== N || !m || m.conn !== c) return; m.conn = null; m.on = false; m.left = !!bye; if (!N.game) N.list = N.list.filter(x => x !== m); hostRoomCast(); };
+  c.on('close', () => drop()); c.on('error', () => drop()); c.drop = drop;
+  c.tm = setInterval(() => { if (NET !== N || (m && m.conn !== c)) return clearInterval(c.tm); send(c, { t: 'ping' }); if (Date.now() - c.last > 14000) { clearInterval(c.tm); drop(); try { c.close(); } catch (_) {} } }, 4000);
+}
+function hostBar() { const N = NET; if (!N || !N.host) return; const off = N.game && N.list.filter(m => !m.on); netBar(off && off.length ? off.map(m => m.name).join('・') + (off.every(m => m.left) ? 'が退出したよ（同じ端末で合言葉を入れれば戻れる）' : 'の接続が切れたよ。戻るのを待っているよ…') : null); }
+function hostRoomCast() { const N = NET; saveNet(); hostBar(); const list = N.list.map(m => ({ name: m.name, ch: m.ch, on: !!m.on })); N.list.forEach((m, i) => m.conn && send(m.conn, { t: 'room', list, me: i, dm: N.dm, cpu: N.cpu })); if (!S) render(); }
+function hostLog(p, op) {
+  const G = NET.game; op = cleanOp(op); if (!op || G.ids.has(op.id)) return; G.ids.add(op.id);
+  const e = { p, op }, from = G.log.length; G.log.push(e); saveNet();
+  NET.list.forEach(m => m.conn && send(m.conn, { t: 'log', gid: G.gid, from, e: [e] }));
+  if (p !== 0) { queue.push(e); pump(); }
+}
+function hostStart() {
+  const N = NET; if (!N || !N.host || N.list.length < 2 || N.list.some(m => !m.on)) return;
+  const pl = N.list.map(m => ({ name: m.name, ch: m.ch }));
+  if (N.cpu && pl.length === 2) pl.push({ cpu: true, name: 'サクラ（CPU）', ch: CH.map(c => c.id).filter(x => !pl.some(p => p.ch === x))[Math.floor(Math.random() * (CH.length - new Set(pl.map(p => p.ch)).size))] });
+  const cfg = { seed: crypto.getRandomValues(new Uint32Array(1))[0], dm: N.dm, players: pl };
+  N.game = { gid: uid(), cfg, log: [], ids: new Set() }; saveNet();
+  N.list.forEach((m, i) => m.conn && send(m.conn, { t: 'start', gid: N.game.gid, cfg, me: i }));
+  startLocal(cfg, 0, []);
+}
+
+// --- 参加する人 ---
+async function joinRoom(code, saved) {
+  try { await loadPeer(); } catch (_) { return fail('通信の準備ができなかったよ。電波を確認してね'); }
+  const N = mkNet({ code, pid: saved ? saved.pid : tabPid(), name: saved ? saved.name : cleanName(NL.name), ch: saved ? saved.ch : UI.ch });
+  let tries = 0, timer = 0;
+  const again = () => { if (NET !== N || timer) return; if (N.game) netBar('接続が切れたよ。つなぎ直しています…'); timer = setTimeout(() => { timer = 0; if (NET === N) go(); }, tries < 3 ? 1200 : 3000); };
+  const lost = why => { if (NET !== N) return; if (N.conn) { const c = N.conn; N.conn = null; try { c.close(); } catch (_) {} } tries++; if (!N.joined && tries >= (saved ? 40 : 4)) return fail(why === 'none' ? 'その合言葉の部屋が見つからないよ' : 'つながらなかったよ。合言葉と電波を確認してね'); again(); };
+  const dial = () => {
+    const c = N.conn = N.peer.connect(PRE + code, { reliable: true }); c.last = Date.now();
+    const to = setTimeout(() => { if (N.conn === c && !c.open) lost(); }, 10000);
+    c.on('open', () => { if (N.conn !== c) return; clearTimeout(to); c.last = Date.now(); send(c, { t: 'hi', pid: N.pid, name: N.name, ch: N.ch, gid: N.game && N.game.gid, n: N.game ? N.game.n : 0 }); });
+    c.on('data', d => { if (N.conn !== c || NET !== N || !d) return; c.last = Date.now(); guestMsg(N, c, d); tries = 0; });
+    c.on('close', () => { if (N.conn === c) lost(); }); c.on('error', () => { if (N.conn === c) lost(); });
+  };
+  const go = () => {
+    if (N.peer && !N.peer.destroyed && N.peer.open) return dial();
+    if (N.peer) try { N.peer.destroy(); } catch (_) {}
+    const P = N.peer = new Peer(window.PEER_OPTS || {});
+    P.on('open', () => { if (NET === N && N.peer === P) dial(); });
+    P.on('error', e => { if (NET !== N || N.peer !== P) return; if (e.type === 'peer-unavailable') lost('none'); else if (!N.conn || !N.conn.open) lost(); });
+  };
+  N.kick = () => { if (!N.conn || !N.conn.open) { clearTimeout(timer); timer = 0; go(); } };
+  N.tm = setInterval(() => { if (NET !== N) return clearInterval(N.tm); const c = N.conn; if (c && c.open) { send(c, { t: 'ping' }); if (Date.now() - c.last > 14000) lost(); } }, 4000);
+  go();
+}
+function guestMsg(N, c, d) {
+  if (d.t === 'no') return fail(String(d.why).slice(0, 60));
+  if (d.t === 'end') return fail('部屋主が部屋を閉じたよ');
+  if (d.t === 'room') { N.joined = true; N.list = d.list.map(m => ({ name: cleanName(m.name), ch: okCh(m.ch), on: !!m.on })); N.me = d.me; N.dm = d.dm; N.cpu = d.cpu; if (!N.game) netBar(null); NL = { st: 'room' }; saveNet(); if (!S) render(); }
+  if (d.t === 'start') { const cfg = d.cfg; cfg.players = cfg.players.map(p => ({ name: String(p.name).slice(0, 12), ch: okCh(p.ch), cpu: !!p.cpu })); N.game = { gid: d.gid, cfg, n: 0 }; N.sent = []; N.done = new Set(); N.sync = c; netBar(null); startLocal(cfg, d.me, null); }
+  if (d.t === 'log' && N.game && d.gid === N.game.gid) {
+    netBar(null); const add = [];
+    d.e.forEach((e, k) => { if (d.from + k !== N.game.n) return; N.game.n++; N.sent = N.sent.filter(o => o.id !== e.op.id); if (N.done.has(e.op.id)) return; const op = cleanOp(e.op); if (op) add.push({ p: e.p, op }); });
+    if (add.length > 3) FF = true;
+    queue.push(...add); N.sent.forEach(op => d.re && send(c, { t: 'op', gid: N.game.gid, op })); if (d.re) N.sync = c; pump();
+  }
+}
+
+// --- 操作 ---
+const OPK = ['next', 'sp', 'evo', 'tog', 'flame', 'sk', 'cheat', 'go', 'da', 'q', 'pack', 'dc', 'pass', 'guess', 'ans', 'pp', 'ev', 're'];
+function cleanOp(o) {
+  if (!o || !OPK.includes(o.k)) return null; const n = v => Math.trunc(+v) || 0, slot = x => x && typeof x === 'object' ? { w: x.w === 'd' ? 'd' : 'h', k: n(x.k) } : n(x);
+  const r = { k: o.k, id: String(o.id).slice(0, 24), T: n(o.T), ph: o.ph === 'smuggle' || o.ph === 'inspect' ? o.ph : 'reveal' };
+  if (o.k === 'next') r.h = String(o.h || '').slice(0, 20);
+  if (o.k === 'tog') { r.s = ['justice', 'steal', 'retry'].includes(o.s) ? o.s : 'retry'; r.v = !!o.v; }
+  if (o.k === 'flame') r.t = n(o.t) >= 4 ? 4 : 2;
+  if (o.k === 'sk') r.s = Object.keys(USK).includes(o.s) ? o.s : 'burn';
+  if (o.k === 'cheat') { r.x = slot(o.x); r.n = [11, 12, 13].includes(n(o.n)) ? n(o.n) : 11; }
+  if (o.k === 'go') { r.i = n(o.i); r.arm = !!o.arm; r.rw = o.rw ? slot(o.rw) : null; }
+  if (o.k === 'da') { r.i = n(o.i); r.a = n(o.a) ? 1 : 0; }
+  if (o.k === 'dc') r.a = n(o.a) ? 1 : 0;
+  if (o.k === 'q') { r.s = Math.max(0, Math.min(3, n(o.s))); r.ov = o.ov == null ? null : Math.max(1, Math.min(7, n(o.ov))); }
+  if (o.k === 'guess') { const g = o.g || {}; r.g = { n: Math.max(1, Math.min(JK, n(g.n))), s: SU.includes(g.s) ? g.s : null, wide: !!g.wide, allin: !!g.allin }; }
+  if (o.k === 'ans') r.v = o.v === 'm' ? 'm' : !!o.v;
+  if (o.k === 'pp') r.v = (Array.isArray(o.v) ? o.v : []).map(n).filter(x => x >= 0 && x < 5).slice(0, 3);
+  if (o.k === 'ev') r.v = slot(o.v);
+  if (o.k === 're') r.v = Math.max(1, Math.min(JK, n(o.v)));
+  return r;
+}
+const USK = { burn: () => useBurn(), refund: () => useRefund(), fab: () => useFab(), susp: () => useSusp(), ask: () => useAsk(), peek: () => usePeek(), mirror: null };
+const hashS = () => { let h = 7; for (const ch of JSON.stringify(S.players.map(p => [p.coins, p.sp, p.evo || 0, p.hand.map(c => c.n + c.s + (c.fire || 0)), p.deck.map(c => c.n + c.s + (c.fire || 0)), p.gone]))) h = (h * 31 + ch.codePointAt(0)) >>> 0; return h.toString(36); };
+function act(op) { // 自分の操作：すぐ自分に反映して、みんなに送る
+  if (!NET || !NET.game) return apply(op, ME);
+  op.id = uid(); op.T = S.T; op.ph = S.phase; if (op.k === 'next') op.h = hashS();
+  if (NET.host) hostLog(0, op); else { NET.done.add(op.id); NET.sent.push(op); if (NET.sync === NET.conn) send(NET.conn, { t: 'op', gid: NET.game.gid, op }); }
+  return apply(op, ME);
+}
+const WAITS = { ans: () => waitJ && waitJ.r, pp: () => waitPack, ev: () => waitEv && waitEv.r, re: () => waitRe && waitRe.r };
+function ready(op) {
+  if (!S || op.T !== S.T) return false;
+  if (WAITS[op.k]) return !!WAITS[op.k]() || !!(REM && REM.k === op.k);
+  if (op.k === 'next') return S.phase === 'reveal' && !!S.reveal && !!S.reveal.done && !busy;
+  return !busy && S.phase === op.ph && UI.placing < 0 && !S.packing;
+}
+function pump() { // 届いた操作を、こちらの演出が追いついてから順に反映
+  if (pumping) return; pumping = true; let idle = 0;
+  const loop = () => {
+    while (queue.length && S && queue[0].op.T < S.T) queue.shift();
+    if (queue.length && ready(queue[0].op)) { const e = queue.shift(); idle = 0; apply(e.op, e.p); }
+    if (!queue.length && (!FF || ++idle > 4)) { pumping = false; if (FF) { FF = false; render(); } return; }
+    setTimeout(loop, FF ? 0 : 60);
+  };
+  loop();
+}
+const remWait = k => new Promise(r => { REM = { k, r: v => { REM = null; r(v); } }; });
+async function apply(op, idx) {
+  const p = S.players[idx], run = async f => { busy = true; render(); await f(); busy = false; render(); };
+  const isS = idx === SI(), isI = idx === II(), sm = ['evo', 'flame', 'cheat', 'go', 'da'], ins = ['sk', 'q', 'pack', 'dc', 'pass', 'guess', 'pp', 're'];
+  if (!p || (sm.includes(op.k) && !(isS && S.phase === 'smuggle')) || (ins.includes(op.k) && !isI) || (['ans', 'ev'].includes(op.k) && !isS)) return;
+  switch (op.k) {
+    case 'next': if (!NET || !NET.game) return nextTurn();
+      if (idx === 0 && ME !== 0 && op.h && op.h !== hashS()) return resync();
+      S.nx = S.nx || {}; S.nx[idx] = 1; if (S.players.every((q, i) => q.cpu || S.nx[i])) nextTurn(); else render(); return;
+    case 'sp': if (S.spb[idx] || p.sp >= spmax(p) || p.coins < spbuy(p)) return; return run(() => buySP(idx));
+    case 'evo': return run(() => doEvo(idx));
+    case 'tog': p[op.s] = op.v; return render();
+    case 'flame': if (p.sp < op.t) return; return run(() => useFlame(op.t));
+    case 'sk': if (op.s === 'mirror') { busy = true; render(); if (!await useMirror()) { busy = false; render(); } return; } return run(USK[op.s]);
+    case 'cheat': if (!tcard(p, op.x)) return; return run(() => useCheat(op.x, op.n));
+    case 'go': { if (!p.hand[op.i]) return; const sid = chOf(p).s;
+      if (op.arm && !p.used[sid] && p.sp >= spc(p, sid)) { busy = true; await useSmg(op.i, sid); busy = false; if (sid === 'duel') { if (isMe(p)) UI.duelK = op.i; render(); return; } }
+      if (op.rw) p.rwT = tcard(p, op.rw) || null; return smuggle(op.i); }
+    case 'da': if (!p.hand[op.i]) return; UI.duelK = null; p.hand[op.i].duelA = op.a; return smuggle(op.i);
+    case 'q': if (op.s !== S.qa.length) return; return run(() => buy(op.s, false, op.ov));
+    case 'pack': return run(buyPack);
+    case 'dc': return resolveDuel(op.a);
+    case 'pass': return resolve(null);
+    case 'guess': return resolve(Object.assign({}, op.g));
+    case 'ans': if (waitJ && waitJ.r) { const r = waitJ.r; waitJ = null; return r(op.v); } break;
+    case 'pp': if (waitPack) return waitPack(op.v); break;
+    case 'ev': if (waitEv && waitEv.r) { const r = waitEv.r; waitEv.r = null; waitEv.done = true; r(op.v); return render(); } break;
+    case 're': if (waitRe && waitRe.r) { const r = waitRe.r; waitRe.r = null; return r(op.v); } break;
+  }
+  if (REM && REM.k === op.k) REM.r(op.v);
+}
+function resync() { const k = 'astral-rs' + NET.game.gid + S.T; try { if (sessionStorage.getItem(k)) return netBar('端末どうしの状態がずれたよ。部屋を作り直してね'); sessionStorage.setItem(k, '1'); } catch (_) {} saveNet(); location.reload(); }
+function rng(a) { return () => { a = (a + 0x6D2B79F5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
+function startLocal(cfg, me, log) {
+  ME = me; RND = rng(cfg.seed); queue = []; REM = null; busy = false; waitJ = null; waitEv = null; waitRe = null; waitPack = null; NL = { st: 'room' }; UI.dm = cfg.dm === 'all' ? 'all' : 'draw';
+  if (log && log.length) FF = true;
+  newGame(cfg.players.length, cfg.players); saveNet(); wake();
+  if (log && log.length) { queue = log.slice(); pump(); }
+}
+function leaveRoom() { if (NET) { if (NET.host) NET.list.forEach(m => m.conn && send(m.conn, { t: 'end' })); else send(NET.conn, { t: 'bye' }); } store.set(null); setTimeout(() => { location.href = location.pathname; }, 250); }
+
+// --- 部屋の画面 ---
+const roomUrl = () => location.origin + location.pathname + '?room=' + NET.code;
+function lobbyHTML() {
+  const L = NL, wrap = h => '<div class="lobby"><h1 class="logo">アストラルカーゴ</h1><div class="lb">' + h + '</div></div>';
+  if (L.st === 'wait') return wrap('<b class="lt">つないでいるよ…</b><div class="sub">10秒くらいかかることがあるよ</div><button class="btn ghost" id="lbback">やめる</button>');
+  if (L.st === 'menu') { const c = CH.find(x => x.id === UI.ch);
+    return wrap('<b class="lt">みんなで遊ぶ</b>' + (L.err ? '<div class="lerr" role="alert">' + esc(L.err) + '</div>' : '') + '<label class="lf">なまえ（8文字まで）<input id="lbname" maxlength="8" autocomplete="off" value="' + esc(L.name || '') + '"></label><div class="lme"><img src="chars/' + c.id + '_face.webp" alt=""><span>' + esc(c.name) + '<small>キャラは部屋の中でも変えられるよ</small></span></div>'
+      + (L.join ? '' : '<button class="btn" id="lbhost">部屋を作る</button><div class="lor">または</div>')
+      + '<label class="lf">合言葉（6けたの数字）<input id="lbcode" inputmode="numeric" maxlength="6" autocomplete="off" value="' + esc(L.code || '') + '"></label><button class="btn' + (L.join ? '' : ' ghost') + '" id="lbjoin">部屋に入る</button><button class="btn ghost" id="lbback">もどる</button>'); }
+  const N = NET, me = N.host ? 0 : N.me, hs = N.host, off = N.list.some(m => !m.on), n = N.list.length;
+  return wrap('<div class="sub">合言葉</div><div class="lcode">' + esc(N.code) + '</div>' + (hs ? '<button class="btn ghost" id="lbshare">' + (L.copied ? 'リンクをコピーしたよ' : '招待リンクを送る') + '</button>' : '')
+    + '<div class="lpl">' + [0, 1, 2].map(i => { const m = N.list[i]; return m ? '<div class="lp' + (i === me ? ' me' : '') + '"><img src="chars/' + m.ch + '_face.webp" alt=""><b>' + esc(m.name) + '</b><small>' + (m.on ? esc(CH.find(c => c.id === m.ch).name) : '切断中') + '</small></div>' : '<div class="lp no"><span>' + (i === 2 && n === 2 && N.cpu ? 'CPU' : i === 2 ? '3人目（いなくてもOK）' : '待っているよ…') + '</span></div>'; }).join('') + '</div>'
+    + '<label class="lf">じぶんのキャラ<select id="lbch">' + CH.map(c => '<option value="' + c.id + '"' + (N.list[me] && N.list[me].ch === c.id ? ' selected' : '') + '>' + esc(c.name) + '（' + SK[c.s].n + '／' + SK[c.i].n + '）</option>').join('') + '</select></label>'
+    + (hs ? '<div class="row"><button class="pill ' + (N.dm === 'draw' ? 'on' : '') + '" data-ldm="draw">' + HAND0 + '枚スタート</button><button class="pill ' + (N.dm === 'all' ? 'on' : '') + '" data-ldm="all">全部手札</button>' + (n < 3 ? '<button class="pill ' + (N.cpu ? 'on' : '') + '" id="lbcpu" aria-pressed="' + !!N.cpu + '">CPUも1人入れる</button>' : '') + '</div><button class="btn" id="lbstart"' + (n < 2 || off ? ' disabled' : '') + '>' + (n < 2 ? 'だれか入るのを待っているよ' : (n === 3 || N.cpu ? '3人' : '2人') + 'で始める') + '</button>'
+      : '<div class="sub">手札：' + (N.dm === 'all' ? '全部手札' : HAND0 + '枚スタート') + '</div><b class="lt">' + esc(N.list[0].name) + 'が始めるのを待っているよ</b>')
+    + '<button class="btn ghost" id="lbleave">部屋を出る</button>');
+}
+document.addEventListener('input', e => { if (NL && e.target.id === 'lbname') NL.name = e.target.value; if (NL && e.target.id === 'lbcode') NL.code = e.target.value = e.target.value.replace(/[０-９]/g, c => String.fromCharCode(c.charCodeAt(0) - 0xFEE0)).replace(/\D/g, ''); });
+document.addEventListener('change', e => { if (e.target.id !== 'lbch' || !NET) return; const ch = okCh(e.target.value); UI.ch = ch; NET.ch = ch; if (NET.host) { NET.list[0].ch = ch; hostRoomCast(); } else { saveNet(); send(NET.conn, { t: 'me', name: NET.name, ch }); } });
+document.addEventListener('click', async e => {
+  const t = e.target.closest('button'); if (!t) return;
+  if (t.id === 'online') { NL = { st: 'menu', name: nameGet(), code: '' }; render(); return; }
+  if (t.id === 'quit') { UI.quit = true; render(); return; }
+  if (t.id === 'quitno') { UI.quit = false; render(); return; }
+  if (t.id === 'quityes' || t.id === 'lbleave') { leaveRoom(); return; }
+  if (t.id === 'toroom') { S = null; ME = 0; if (NET.host) { NET.game = null; hostRoomCast(); } else NET.game = null; render(); return; }
+  if (!NL || S) return;
+  const nm = () => { try { localStorage.setItem('astral-name', cleanName(NL.name)); } catch (_) {} };
+  if (t.id === 'lbback') { if (NET) { const p = NET.peer; NET = null; try { p && p.destroy(); } catch (_) {} } store.set(null); NL = null; history.replaceState(null, '', location.pathname); render(); centerCh(); return; }
+  if (t.id === 'lbhost') { nm(); const name = NL.name; NL = { st: 'wait', name }; render(); hostRoom(); return; }
+  if (t.id === 'lbjoin') { if (!new RegExp('^\\d{' + NCODE + '}$').test(NL.code || '')) { NL.err = '合言葉は6けたの数字だよ'; render(); return; } nm(); const code = NL.code; NL = { st: 'wait', name: NL.name }; render(); joinRoom(code); return; }
+  if (t.id === 'lbshare') { const url = roomUrl(); try { if (navigator.share && matchMedia('(pointer:coarse)').matches) await navigator.share({ title: 'アストラルカーゴ', text: '合言葉は ' + NET.code, url }); else { await navigator.clipboard.writeText(url); NL.copied = true; render(); } } catch (_) {} return; }
+  if (!NET || !NET.host) return;
+  if (t.dataset.ldm) { NET.dm = t.dataset.ldm; hostRoomCast(); return; }
+  if (t.id === 'lbcpu') { NET.cpu = !NET.cpu; hostRoomCast(); return; }
+  if (t.id === 'lbstart') hostStart();
+});
+function bootNet() {
+  const q = (new URLSearchParams(location.search).get('room') || '').replace(/\D/g, '').slice(0, NCODE), sv = store.get();
+  if (sv && Date.now() - sv.at < 3 * 3600e3 && (!q || q === sv.code)) { NL = { st: 'wait', name: sv.name }; UI.ch = okCh(sv.ch); render(); sv.host ? hostRoom(sv) : joinRoom(sv.code, sv); return true; }
+  if (q) { NL = { st: 'menu', name: nameGet(), code: q, join: true }; render(); return true; }
+  return false;
+}
+
+if (!bootNet()) { render(); centerCh(); } addEventListener("resize", () => S && render()); document.fonts && document.fonts.ready.then(() => S && fitTable());
 if (window.visualViewport) visualViewport.addEventListener('resize', () => S && render());
 
 
